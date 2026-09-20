@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "cz.vut.itu26"
-version = "0.0.1-SNAPSHOT"
+version = "0.0.1"
 
 java {
 	toolchain {
@@ -25,4 +25,22 @@ dependencies {
 
 tasks.withType<Test> {
 	useJUnitPlatform()
+}
+
+
+val buildFrontend by tasks.registering(Exec::class) {
+    group = "build"
+    description = "Builds the frontend using Deno in src/frontend"
+
+    workingDir = file("src/frontend")
+
+    if (org.gradle.internal.os.OperatingSystem.current().isWindows) {
+        commandLine("cmd", "/c", "deno", "run", "build")
+    } else {
+        commandLine("deno", "run", "build")
+    }
+}
+
+tasks.bootJar {
+    dependsOn(buildFrontend)
 }

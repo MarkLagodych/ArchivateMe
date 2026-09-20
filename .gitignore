@@ -1,6 +1,21 @@
-HELP.md
-.gradle
 build/
+
+/junk/
+/out/
+/bin/
+/dist/
+
+# Temporary files
+*~*
+*.swap
+*.swp
+
+# OS-generated files
+.DS_Store
+[Dd]esktop.ini
+
+# Gradle files
+.gradle
 !gradle/wrapper/gradle-wrapper.jar
 !**/src/main/**/build/
 !**/src/test/**/build/

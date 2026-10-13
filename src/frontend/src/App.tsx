@@ -52,10 +52,20 @@ export function ZoomableDraggableCanvas() {
                 d3.select(this).datum(nodes[i]);
             })
             .call(dragHandler);
-    }, []);
+    }, [nodes]);
 
     return (
         <div style={{ width: "100vw", height: "100vh", background: "#f8fafc", overflow: "hidden" }}>
+            <button
+                type="button"
+                onClick={() =>
+                    setNodes([
+                        { id: 1000 * Math.random(), name: "New Node", x: 100, y: 100 },
+                        ...nodes,
+                    ])}
+            >
+                Add a new node
+            </button>
             <svg ref={svgRef} width="100%" height="100%" style={{ cursor: "grab" }}>
                 {/* Main Panned/Zoomed Container Layer */}
                 <g id="viewport">

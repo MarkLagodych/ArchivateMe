@@ -1,5 +1,7 @@
 build/
 
+db/
+
 /junk/
 /out/
 /bin/

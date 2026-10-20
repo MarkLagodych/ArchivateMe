@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import {
     applyEdgeChanges,
     applyNodeChanges,
@@ -30,7 +30,7 @@ const floatingBtnStyle = {
     transition: "transform 0.15s ease, background-color 0.15s ease",
 };
 
-// Custom Person Node Component
+// 1. Custom Person Node Component
 const CustomNode = ({ id, data, selected }) => {
     return (
         <div
@@ -47,13 +47,13 @@ const CustomNode = ({ id, data, selected }) => {
                 justifyContent: "center",
                 minWidth: "150px",
                 position: "relative",
-                overflow: "visible", // Crucial: allows floating buttons to extend outside the box
+                overflow: "visible", // Allows floating buttons to render outside the node container
             }}
         >
-            {/* --- FLOATING ACTION BUTTONS (Only visible when node is clicked/selected) --- */}
+            {/* --- FLOATING ACTION BUTTONS (Visible when selected) --- */}
             {selected && (
                 <>
-                    {/* Floating Top (Add Above) */}
+                    {/* Top (Add Parent Above) */}
                     <button
                         className="nodrag"
                         onClick={() => data.onAddNode(id, "above")}
@@ -68,7 +68,7 @@ const CustomNode = ({ id, data, selected }) => {
                         ▲
                     </button>
 
-                    {/* Floating Left (Add Co-Parent Left) */}
+                    {/* Left (Add Partner Left) */}
                     <button
                         className="nodrag"
                         onClick={() => data.onAddNode(id, "left")}
@@ -83,7 +83,7 @@ const CustomNode = ({ id, data, selected }) => {
                         ◄
                     </button>
 
-                    {/* Floating Right (Add Co-Parent Right) */}
+                    {/* Right (Add Partner Right) */}
                     <button
                         className="nodrag"
                         onClick={() => data.onAddNode(id, "right")}
@@ -98,7 +98,7 @@ const CustomNode = ({ id, data, selected }) => {
                         ►
                     </button>
 
-                    {/* Floating Bottom (Add Below) */}
+                    {/* Bottom (Add Child Below) */}
                     <button
                         className="nodrag"
                         onClick={() => data.onAddNode(id, "below")}
@@ -113,7 +113,7 @@ const CustomNode = ({ id, data, selected }) => {
                         ▼
                     </button>
 
-                    {/* Floating Top-Right (Delete Member) */}
+                    {/* Top-Right (Delete Member) */}
                     <button
                         className="nodrag"
                         onClick={() => data.onRemove(id)}
@@ -132,7 +132,7 @@ const CustomNode = ({ id, data, selected }) => {
                 </>
             )}
 
-            {/* --- NODE INNER CONTENT --- */}
+            {/* --- NODE INPUT FIELD --- */}
             <input
                 className="nodrag"
                 type="text"
@@ -150,7 +150,7 @@ const CustomNode = ({ id, data, selected }) => {
                 }}
             />
 
-            {/* Handles for connections */}
+            {/* Connection Handles */}
             <Handle type="target" position={Position.Top} id="top-target" style={{ opacity: 0 }} />
             <Handle type="source" position={Position.Top} id="top-source" style={{ opacity: 0 }} />
             <Handle
@@ -193,22 +193,63 @@ const CustomNode = ({ id, data, selected }) => {
     );
 };
 
-// Invisible Union Node (Branching point for co-parents to children)
+// 2. Union Node Component (Branching dot between partners)
 const UnionNode = () => (
     <div
         style={{
-            width: 6,
-            height: 6,
-            background: "#718096",
+            width: 10,
+            height: 10,
+            background: "#3182ce",
+            border: "2px solid #ffffff",
             borderRadius: "50%",
+            boxShadow: "0 0 0 2px #3182ce",
             position: "relative",
         }}
     >
         <Handle type="target" position={Position.Left} id="left" style={{ opacity: 0 }} />
         <Handle type="target" position={Position.Right} id="right" style={{ opacity: 0 }} />
         <Handle type="source" position={Position.Bottom} id="bottom" style={{ opacity: 0 }} />
+        <Handle type="target" position={Position.Top} id="top" style={{ opacity: 0 }} />
     </div>
 );
+
+// Helper: Traverses edges recursively down to collect all descendant custom node IDs
+const getDescendantIds = (nodeId, allEdges) => {
+    const descendants = new Set();
+    const queue = [nodeId];
+
+    while (queue.length > 0) {
+        const curr = queue.shift();
+        const outgoingEdges = allEdges.filter((e) => e.source === curr);
+
+        outgoingEdges.forEach((edge) => {
+            if (!descendants.has(edge.target)) {
+                descendants.add(edge.target);
+                queue.push(edge.target);
+            }
+        });
+    }
+    return Array.from(descendants);
+};
+
+// Helper: Traverses edges recursively up to collect all ancestor custom node IDs
+const getAncestorIds = (nodeId, allEdges) => {
+    const ancestors = new Set();
+    const queue = [nodeId];
+
+    while (queue.length > 0) {
+        const curr = queue.shift();
+        const incomingEdges = allEdges.filter((e) => e.target === curr);
+
+        incomingEdges.forEach((edge) => {
+            if (!ancestors.has(edge.source)) {
+                ancestors.add(edge.source);
+                queue.push(edge.source);
+            }
+        });
+    }
+    return Array.from(ancestors);
+};
 
 export function App() {
     const nodeTypes = useMemo(() => ({ custom: CustomNode, union: UnionNode }), []);
@@ -218,160 +259,180 @@ export function App() {
             id: "1",
             type: "custom",
             position: { x: 500, y: 300 },
-            data: { label: "Node 1" },
+            data: { label: "Member 1" },
         },
     ]);
     const [edges, setEdges] = useState([]);
 
-    // Find union node belonging to a parent
-    const getUnionNodeForParent = (parentId, currentNodes, currentEdges) => {
-        const parentEdge = currentEdges.find(
+    // Helper: Find union node belonging strictly to a parent's partnership
+    const getUnionNodeForParent = useCallback((parentId, currentNodes, currentEdges) => {
+        const parentEdges = currentEdges.filter(
             (e) =>
                 (e.source === parentId || e.target === parentId) &&
-                currentNodes.find((n) => n.id === (e.source === parentId ? e.target : e.source))
-                        ?.type === "union",
+                (e.sourceHandle === "left-source" ||
+                    e.sourceHandle === "right-source" ||
+                    e.targetHandle === "left" ||
+                    e.targetHandle === "right"),
         );
-        if (!parentEdge) return null;
-        return currentNodes.find((n) =>
-            n.id === (parentEdge.source === parentId ? parentEdge.target : parentEdge.source)
-        );
-    };
 
-    const addNode = useCallback((parentId, direction) => {
-        const newNodeId = `n_${Date.now()}`;
-        const unionNodeId = `union_${Date.now()}`;
-
-        setNodes((prevNodes) => {
-            const parentNode = prevNodes.find((n) => n.id === parentId);
-            if (!parentNode) return prevNodes;
-
-            let newX = parentNode.position.x;
-            let newY = parentNode.position.y;
-            const offset = 180;
-
-            switch (direction) {
-                case "above":
-                    newY -= offset;
-                    break;
-                case "below":
-                    newY += offset;
-                    break;
-                case "left":
-                    newX -= offset;
-                    break;
-                case "right":
-                    newX += offset;
-                    break;
-                default:
-                    break;
+        for (const edge of parentEdges) {
+            const otherId = edge.source === parentId ? edge.target : edge.source;
+            const targetNode = currentNodes.find((n) => n.id === otherId);
+            if (targetNode?.type === "union") {
+                return targetNode;
             }
+        }
+        return null;
+    }, []);
 
-            const newNode = {
-                id: newNodeId,
-                type: "custom",
-                position: { x: newX, y: newY },
-                data: { label: "New Member" },
-            };
+    const addNode = useCallback(
+        (parentId, direction) => {
+            const newNodeId = `n_${Date.now()}`;
+            const unionNodeId = `union_${Date.now()}`;
 
-            let updatedNodes = [...prevNodes, newNode];
+            setNodes((prevNodes) => {
+                const parentNode = prevNodes.find((n) => n.id === parentId);
+                if (!parentNode) return prevNodes;
 
-            if (direction === "left" || direction === "right") {
-                const unionNode = {
-                    id: unionNodeId,
-                    type: "union",
-                    position: {
-                        x: (parentNode.position.x + newX) / 2 + 70,
-                        y: parentNode.position.y + 20,
-                    },
-                    data: {},
-                };
-                updatedNodes.push(unionNode);
-            }
+                let newX = parentNode.position.x;
+                let newY = parentNode.position.y;
+                const hOffset = 240; // Spacing for horizontal partner placement
+                const vOffset = 180; // Spacing for vertical generations
 
-            return updatedNodes;
-        });
-
-        setEdges((prevEdges) => {
-            let newEdges = [...prevEdges];
-
-            if (direction === "above") {
-                newEdges.push({
-                    id: `e-${newNodeId}-${parentId}`,
-                    source: newNodeId,
-                    target: parentId,
-                    sourceHandle: "bottom-source",
-                    targetHandle: "top-target",
-                    type: "smoothstep",
-                });
-            } else if (direction === "left" || direction === "right") {
-                const existingUnion = getUnionNodeForParent(parentId, nodes, prevEdges);
-
-                if (existingUnion) {
-                    newEdges.push({
-                        id: `e-${newNodeId}-${existingUnion.id}`,
-                        source: newNodeId,
-                        target: existingUnion.id,
-                        sourceHandle: direction === "left" ? "right-source" : "left-source",
-                        targetHandle: direction === "left" ? "left" : "right",
-                        type: "smoothstep",
-                    });
-                } else {
-                    newEdges.push({
-                        id: `e-${parentId}-${unionNodeId}`,
-                        source: parentId,
-                        target: unionNodeId,
-                        sourceHandle: direction === "left" ? "left-source" : "right-source",
-                        targetHandle: direction === "left" ? "right" : "left",
-                        type: "smoothstep",
-                    });
-                    newEdges.push({
-                        id: `e-${newNodeId}-${unionNodeId}`,
-                        source: newNodeId,
-                        target: unionNodeId,
-                        sourceHandle: direction === "left" ? "right-source" : "left-source",
-                        targetHandle: direction === "left" ? "left" : "right",
-                        type: "smoothstep",
-                    });
-
-                    // Reroute existing children to the union node
-                    newEdges = newEdges.map((edge) => {
-                        if (edge.source === parentId && edge.sourceHandle === "bottom-source") {
-                            return {
-                                ...edge,
-                                source: unionNodeId,
-                                sourceHandle: "bottom",
-                            };
-                        }
-                        return edge;
-                    });
+                switch (direction) {
+                    case "above":
+                        newY -= vOffset;
+                        break;
+                    case "below":
+                        newY += vOffset;
+                        break;
+                    case "left":
+                        newX -= hOffset;
+                        break;
+                    case "right":
+                        newX += hOffset;
+                        break;
+                    default:
+                        break;
                 }
-            } else if (direction === "below") {
-                const unionNode = getUnionNodeForParent(parentId, nodes, prevEdges);
 
-                if (unionNode) {
+                const newNode = {
+                    id: newNodeId,
+                    type: "custom",
+                    position: { x: newX, y: newY },
+                    data: { label: "New Member" },
+                };
+
+                let updatedNodes = [...prevNodes, newNode];
+
+                // If adding a partner (left/right) and no union exists yet, create the union node
+                if (direction === "left" || direction === "right") {
+                    const existingUnion = getUnionNodeForParent(parentId, prevNodes, edges);
+                    if (!existingUnion) {
+                        const unionNode = {
+                            id: unionNodeId,
+                            type: "union",
+                            position: {
+                                x: (parentNode.position.x + newX) / 2 + 70,
+                                y: parentNode.position.y + 20,
+                            },
+                            data: {},
+                        };
+                        updatedNodes.push(unionNode);
+                    }
+                }
+
+                return updatedNodes;
+            });
+
+            setEdges((prevEdges) => {
+                let newEdges = [...prevEdges];
+
+                if (direction === "above") {
                     newEdges.push({
-                        id: `e-${unionNode.id}-${newNodeId}`,
-                        source: unionNode.id,
-                        target: newNodeId,
-                        sourceHandle: "bottom",
-                        targetHandle: "top-target",
-                        type: "smoothstep",
-                    });
-                } else {
-                    newEdges.push({
-                        id: `e-${parentId}-${newNodeId}`,
-                        source: parentId,
-                        target: newNodeId,
+                        id: `e-${newNodeId}-${parentId}`,
+                        source: newNodeId,
+                        target: parentId,
                         sourceHandle: "bottom-source",
                         targetHandle: "top-target",
                         type: "smoothstep",
                     });
-                }
-            }
+                } else if (direction === "left" || direction === "right") {
+                    const existingUnion = getUnionNodeForParent(parentId, nodes, prevEdges);
 
-            return newEdges;
-        });
-    }, [nodes]);
+                    if (existingUnion) {
+                        // Partner already has a union node, attach new partner to it
+                        newEdges.push({
+                            id: `e-${newNodeId}-${existingUnion.id}`,
+                            source: newNodeId,
+                            target: existingUnion.id,
+                            sourceHandle: direction === "left" ? "right-source" : "left-source",
+                            targetHandle: direction === "left" ? "left" : "right",
+                            type: "smoothstep",
+                        });
+                    } else {
+                        // Connect Parent 1 -> Union
+                        newEdges.push({
+                            id: `e-${parentId}-${unionNodeId}`,
+                            source: parentId,
+                            target: unionNodeId,
+                            sourceHandle: direction === "left" ? "left-source" : "right-source",
+                            targetHandle: direction === "left" ? "right" : "left",
+                            type: "smoothstep",
+                        });
+                        // Connect Parent 2 -> Union
+                        newEdges.push({
+                            id: `e-${newNodeId}-${unionNodeId}`,
+                            source: newNodeId,
+                            target: unionNodeId,
+                            sourceHandle: direction === "left" ? "right-source" : "left-source",
+                            targetHandle: direction === "left" ? "left" : "right",
+                            type: "smoothstep",
+                        });
+
+                        // Re-route any existing children from Parent 1 to the newly created Union Node
+                        newEdges = newEdges.map((edge) => {
+                            if (edge.source === parentId && edge.sourceHandle === "bottom-source") {
+                                return {
+                                    ...edge,
+                                    source: unionNodeId,
+                                    sourceHandle: "bottom",
+                                };
+                            }
+                            return edge;
+                        });
+                    }
+                } else if (direction === "below") {
+                    const unionNode = getUnionNodeForParent(parentId, nodes, prevEdges);
+
+                    if (unionNode) {
+                        // Both partners share the child through the union node
+                        newEdges.push({
+                            id: `e-${unionNode.id}-${newNodeId}`,
+                            source: unionNode.id,
+                            target: newNodeId,
+                            sourceHandle: "bottom",
+                            targetHandle: "top-target",
+                            type: "smoothstep",
+                        });
+                    } else {
+                        // Single parent connection
+                        newEdges.push({
+                            id: `e-${parentId}-${newNodeId}`,
+                            source: parentId,
+                            target: newNodeId,
+                            sourceHandle: "bottom-source",
+                            targetHandle: "top-target",
+                            type: "smoothstep",
+                        });
+                    }
+                }
+
+                return newEdges;
+            });
+        },
+        [nodes, edges, getUnionNodeForParent],
+    );
 
     const removeNode = useCallback((nodeId) => {
         setNodes((prev) => prev.filter((n) => n.id !== nodeId));
@@ -386,16 +447,64 @@ export function App() {
         );
     }, []);
 
+    // Update loop for handling movement and node positioning
     const onNodesChange = useCallback(
         (changes) => {
             setNodes((prevNodes) => {
                 let updatedNodes = applyNodeChanges(changes, prevNodes);
+                const MIN_VERTICAL_GAP = 110; // Minimum vertical space between generations
 
-                // Position union nodes dynamically centered between co-parents
+                changes.forEach((change) => {
+                    if (change.type === "position" && change.position) {
+                        const nodeId = change.id;
+                        const movedNode = updatedNodes.find((n) => n.id === nodeId);
+                        if (!movedNode || movedNode.type !== "custom") return;
+
+                        // 1. Check all descendants (children, grandchildren, etc.):
+                        //    The moved node (parent) CANNOT drop below any descendant.
+                        const descendantIds = getDescendantIds(nodeId, edges);
+                        let maxAllowedY = Infinity;
+
+                        descendantIds.forEach((descId) => {
+                            const descNode = prevNodes.find((n) => n.id === descId);
+                            if (descNode && descNode.type === "custom") {
+                                maxAllowedY = Math.min(
+                                    maxAllowedY,
+                                    descNode.position.y - MIN_VERTICAL_GAP,
+                                );
+                            }
+                        });
+
+                        if (movedNode.position.y > maxAllowedY) {
+                            movedNode.position.y = maxAllowedY;
+                        }
+
+                        // 2. Check all ancestors (parents, grandparents, etc.):
+                        //    The moved node (child) CANNOT rise above any ancestor.
+                        const ancestorIds = getAncestorIds(nodeId, edges);
+                        let minAllowedY = -Infinity;
+
+                        ancestorIds.forEach((ancId) => {
+                            const ancNode = prevNodes.find((n) => n.id === ancId);
+                            if (ancNode && ancNode.type === "custom") {
+                                minAllowedY = Math.max(
+                                    minAllowedY,
+                                    ancNode.position.y + MIN_VERTICAL_GAP,
+                                );
+                            }
+                        });
+
+                        if (movedNode.position.y < minAllowedY) {
+                            movedNode.position.y = minAllowedY;
+                        }
+                    }
+                });
+
+                // Recalculate Union Node positions to stay exactly centered between partners
                 updatedNodes = updatedNodes.map((node) => {
                     if (node.type === "union") {
-                        const connectedEdges = edges.filter((e) =>
-                            e.target === node.id || e.source === node.id
+                        const connectedEdges = edges.filter(
+                            (e) => e.target === node.id || e.source === node.id,
                         );
                         const parentIds = connectedEdges
                             .map((e) => (e.source === node.id ? e.target : e.source))
@@ -403,7 +512,7 @@ export function App() {
                                 updatedNodes.find((n) => n.id === id)?.type === "custom"
                             );
 
-                        if (parentIds.length === 2) {
+                        if (parentIds.length >= 2) {
                             const p1 = updatedNodes.find((n) => n.id === parentIds[0]);
                             const p2 = updatedNodes.find((n) => n.id === parentIds[1]);
                             if (p1 && p2) {

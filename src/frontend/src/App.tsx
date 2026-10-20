@@ -1,146 +1,298 @@
-import { useState, useCallback } from 'react';
-import { ReactFlow, applyNodeChanges, applyEdgeChanges, addEdge, MiniMap, Controls, Background, Handle } from '@xyflow/react';
+import { useState, useCallback, useMemo } from 'react';
+import {
+  ReactFlow,
+  applyNodeChanges,
+  applyEdgeChanges,
+  MiniMap,
+  Controls,
+  Background,
+  Handle,
+  Position,
+} from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 
-const nodeTypes = {
-  default: ({ data }) => (
+// Reusable button styling
+const btnStyle = {
+  cursor: 'pointer',
+  borderRadius: '4px',
+  border: '1px solid #ccc',
+  background: '#f0f0f0',
+  fontSize: '11px',
+  padding: '2px 6px',
+  fontWeight: '600',
+};
+
+// Custom Node Component with clean Flexbox layout
+const CustomNode = ({ id, data }) => {
+  return (
     <div
       style={{
-        border: '1px solid #777',
-        borderRadius: '5px',
-        padding: '10px',
         background: '#fff',
-        textAlign: 'center',
-        position: 'relative',
+        border: '1px solid #777',
+        borderRadius: '10px',
+        padding: '12px',
+        boxShadow: '0 4px 8px rgba(0,0,0,0.1)',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: '8px',
+        minWidth: '160px',
       }}
     >
-      {data.label}
-      {/* Top Handle */}
-      <Handle
-        type="target"
-        position="top"
-        id="top"
-        style={{
-          background: '#000',
-          width: '10px',
-          height: '10px',
-          borderRadius: '50%',
-        }}
-      />
-      {/* Bottom Handle */}
-      <Handle
-        type="source"
-        position="bottom"
-        id="bottom"
-        style={{
-          background: '#000',
-          width: '10px',
-          height: '10px',
-          borderRadius: '50%',
-        }}
-      />
-      {/* Left Handle */}
-      <Handle
-        type="source"
-        position="left"
-        id="left"
-        style={{
-          background: '#000',
-          width: '10px',
-          height: '10px',
-          borderRadius: '50%',
-        }}
-      />
-      {/* Right Handle */}
-      <Handle
-        type="target"
-        position="right"
-        id="right"
-        style={{
-          background: '#000',
-          width: '10px',
-          height: '10px',
-          borderRadius: '50%',
-        }}
-      />
+      {/* Add Above Button */}
+      <button
+        className="nodrag"
+        onClick={() => data.onAddNode(id, 'above')}
+        style={btnStyle}
+        title="Add Above"
+      >
+        ▲ Add Above
+      </button>
+
+      {/* Middle Row: Left Button, Input, Right Button */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', width: '100%' }}>
+        <button
+          className="nodrag"
+          onClick={() => data.onAddNode(id, 'left')}
+          style={btnStyle}
+          title="Add Left"
+        >
+          ◄
+        </button>
+
+        <input
+          className="nodrag"
+          type="text"
+          value={data.label}
+          onChange={(e) => data.onRename(id, e.target.value)}
+          style={{
+            border: '1px solid #ddd',
+            borderRadius: '4px',
+            padding: '6px',
+            textAlign: 'center',
+            width: '100%',
+            outline: 'none',
+            background: '#fafafa',
+            fontWeight: '500',
+          }}
+        />
+
+        <button
+          className="nodrag"
+          onClick={() => data.onAddNode(id, 'right')}
+          style={btnStyle}
+          title="Add Right"
+        >
+          ►
+        </button>
+      </div>
+
+      {/* Bottom Row: Add Below Button & Delete Button */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center' }}>
+        <button
+          className="nodrag"
+          onClick={() => data.onAddNode(id, 'below')}
+          style={btnStyle}
+          title="Add Below"
+        >
+          ▼ Add Below
+        </button>
+
+        <button
+          className="nodrag"
+          onClick={() => data.onRemove(id)}
+          style={{
+            ...btnStyle,
+            background: '#ffe6e6',
+            color: 'red',
+            borderColor: '#ff9999',
+          }}
+          title="Remove Node"
+        >
+          ✕
+        </button>
+      </div>
+
+      {/* Handles for connections */}
+      <Handle type="target" position={Position.Top} id="top-target" />
+      <Handle type="source" position={Position.Top} id="top-source" />
+      <Handle type="target" position={Position.Bottom} id="bottom-target" />
+      <Handle type="source" position={Position.Bottom} id="bottom-source" />
+      <Handle type="target" position={Position.Left} id="left-target" />
+      <Handle type="source" position={Position.Left} id="left-source" />
+      <Handle type="target" position={Position.Right} id="right-target" />
+      <Handle type="source" position={Position.Right} id="right-source" />
     </div>
-  ),
+  );
 };
 
 export function App() {
-  const [nodes, setNodes] = useState([]);
+  const nodeTypes = useMemo(() => ({ custom: CustomNode }), []);
+
+  const [nodes, setNodes] = useState([
+    {
+      id: '1',
+      type: 'custom',
+      position: { x: 500, y: 300 },
+      data: { label: 'Node 1' },
+    },
+  ]);
   const [edges, setEdges] = useState([]);
-  const [newNodeName, setNewNodeName] = useState('');
 
-  const onNodesChange = useCallback((changes) => setNodes((nodesSnapshot) => applyNodeChanges(changes, nodesSnapshot)), []);
-  const onEdgesChange = useCallback((changes) => setEdges((edgesSnapshot) => applyEdgeChanges(changes, edgesSnapshot)), []);
+  // Add node handler (works for any node, no root restriction)
+  const addNode = useCallback((parentId, direction) => {
+    const newNodeId = `n_${Date.now()}`;
 
-  const onConnect = useCallback((params) => {
-    // Prevent duplicate connections
-    const edgeExists = edges.some(
-      (edge) =>
-        (edge.source === params.source && edge.target === params.target) ||
-        (edge.source === params.target && edge.target === params.source) // Prevent reverse duplicates
+    setNodes((prevNodes) => {
+      const parentNode = prevNodes.find((n) => n.id === parentId);
+      if (!parentNode) return prevNodes;
+
+      let newX = parentNode.position.x;
+      let newY = parentNode.position.y;
+      const offset = 180;
+
+      switch (direction) {
+        case 'above':
+          newY -= offset;
+          break;
+        case 'below':
+          newY += offset;
+          break;
+        case 'left':
+          newX -= offset;
+          break;
+        case 'right':
+          newX += offset;
+          break;
+        default:
+          break;
+      }
+
+      const newNode = {
+        id: newNodeId,
+        type: 'custom',
+        position: { x: newX, y: newY },
+        data: { label: 'New Node' },
+      };
+
+      return [...prevNodes, newNode];
+    });
+
+    setEdges((prevEdges) => {
+      let sourceHandle = 'bottom-source';
+      let targetHandle = 'top-target';
+
+      if (direction === 'above') {
+        sourceHandle = 'top-source';
+        targetHandle = 'bottom-target';
+      } else if (direction === 'left') {
+        sourceHandle = 'left-source';
+        targetHandle = 'right-target';
+      } else if (direction === 'right') {
+        sourceHandle = 'right-source';
+        targetHandle = 'left-target';
+      }
+
+      const newEdge = {
+        id: `e-${parentId}-${newNodeId}`,
+        source: parentId,
+        target: newNodeId,
+        sourceHandle,
+        targetHandle,
+        type: 'smoothstep',
+      };
+
+      return [...prevEdges, newEdge];
+    });
+  }, []);
+
+  // Remove node handler (allows deleting any node, including the initial one)
+  const removeNode = useCallback((nodeId) => {
+    setNodes((prev) => prev.filter((n) => n.id !== nodeId));
+    setEdges((prev) => prev.filter((e) => e.source !== nodeId && e.target !== nodeId));
+  }, []);
+
+  // Rename node handler
+  const renameNode = useCallback((nodeId, newLabel) => {
+    setNodes((prev) =>
+      prev.map((node) =>
+        node.id === nodeId
+          ? { ...node, data: { ...node.data, label: newLabel } }
+          : node
+      )
     );
-    if (!edgeExists) {
-      setEdges((edgesSnapshot) => addEdge(params, edgesSnapshot));
-    }
-  }, [edges]);
+  }, []);
 
-  const addNode = () => {
-    if (!newNodeName.trim()) return;
+  // Restrict node movements so parents/children cannot cross over each other
+  const onNodesChange = useCallback(
+    (changes) => {
+      setNodes((prevNodes) => {
+        let updatedNodes = applyNodeChanges(changes, prevNodes);
 
-    const newNode = {
-      id: `n${nodes.length + 1}`,
-      position: { x: Math.random() * 400, y: Math.random() * 400 },
-      data: { label: newNodeName },
-      type: 'default',
-    };
+        changes.forEach((change) => {
+          if (change.type === 'position' && change.position) {
+            const nodeId = change.id;
+            const movedNode = updatedNodes.find((n) => n.id === nodeId);
+            if (!movedNode) return;
 
-    setNodes((prevNodes) => [...prevNodes, newNode]);
-    setNewNodeName('');
-  };
+            edges.forEach((edge) => {
+              if (edge.target === nodeId) {
+                const parentNode = prevNodes.find((n) => n.id === edge.source);
+                if (parentNode) {
+                  if (edge.sourceHandle === 'bottom-source' && movedNode.position.y < parentNode.position.y + 50) {
+                    movedNode.position.y = parentNode.position.y + 50;
+                  }
+                  if (edge.sourceHandle === 'top-source' && movedNode.position.y > parentNode.position.y - 50) {
+                    movedNode.position.y = parentNode.position.y - 50;
+                  }
+                }
+              }
 
-  const onNodeDrag = (event, node) => {
-    const childEdges = edges.filter((edge) => edge.source === node.id && edge.sourceHandle === 'bottom');
-    if (childEdges.length > 0) {
-      const childNodes = nodes.filter((n) => childEdges.some((edge) => edge.target === n.id));
-      const dx = node.position.x - node.__rf.position.x;
-      const dy = node.position.y - node.__rf.position.y;
+              if (edge.source === nodeId) {
+                const childNode = prevNodes.find((n) => n.id === edge.target);
+                if (childNode) {
+                  if (edge.sourceHandle === 'bottom-source' && movedNode.position.y > childNode.position.y - 50) {
+                    movedNode.position.y = childNode.position.y - 50;
+                  }
+                  if (edge.sourceHandle === 'top-source' && movedNode.position.y < childNode.position.y + 50) {
+                    movedNode.position.y = childNode.position.y + 50;
+                  }
+                }
+              }
+            });
+          }
+        });
 
-      setNodes((prevNodes) =>
-        prevNodes.map((n) =>
-          childNodes.some((child) => child.id === n.id)
-            ? { ...n, position: { x: n.position.x + dx, y: n.position.y + dy } }
-            : n
-        )
-      );
-    }
-  };
+        return updatedNodes;
+      });
+    },
+    [edges]
+  );
 
-  const onNodeDragStop = (event, node) => {
-    // No snapping logic here to ensure smooth dragging
-  };
+  const onEdgesChange = useCallback(
+    (changes) => setEdges((edgesSnapshot) => applyEdgeChanges(changes, edgesSnapshot)),
+    []
+  );
+
+  const flowNodes = useMemo(() => {
+    return nodes.map((node) => ({
+      ...node,
+      data: {
+        ...node.data,
+        onAddNode: addNode,
+        onRemove: removeNode,
+        onRename: renameNode,
+      },
+    }));
+  }, [nodes, addNode, removeNode, renameNode]);
 
   return (
     <div style={{ width: '100vw', height: '100vh' }}>
-      <div style={{ position: 'absolute', top: 10, left: 10, zIndex: 10 }}>
-        <input
-          type="text"
-          value={newNodeName}
-          onChange={(e) => setNewNodeName(e.target.value)}
-          placeholder="Enter member name"
-        />
-        <button onClick={addNode}>Add Member</button>
-      </div>
       <ReactFlow
-        nodes={nodes}
+        nodes={flowNodes}
         edges={edges}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
-        onConnect={onConnect}
-        onNodeDragStop={onNodeDragStop}
-        onNodeDrag={onNodeDrag}
         fitView
         nodeTypes={nodeTypes}
       >

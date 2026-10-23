@@ -657,6 +657,7 @@
   "workspace": {
     "packageJson": {
       "dependencies": [
+        "npm:@tailwindcss/vite@^4.3.3",
         "npm:@types/node@^24.13.3",
         "npm:@types/react-dom@^19.2.7",
         "npm:@types/react@^19.2.18",
@@ -665,6 +666,7 @@
         "npm:oxlint@^1.81.0",
         "npm:react-dom@^19.2.8",
         "npm:react@^19.2.8",
+        "npm:tailwindcss@^4.3.3",
         "npm:typescript@~6.0.2",
         "npm:vite@^8.3.0"
       ]

@@ -12,6 +12,12 @@ import {
 } from "@xyflow/react";
 import type { Edge, EdgeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
+import {
+    MemberProfilePanel,
+    type MemberAlbum,
+    type ProfilePerson,
+    type ProfileRelationGroup,
+} from "./MemberProfilePanel";
 
 const MEMBER_NODE_WIDTH = 188;
 const MEMBER_NODE_HEIGHT = 56;
@@ -218,24 +224,91 @@ const layoutFamilyTree = <TNode extends LayoutNode>(
     );
 };
 
-// Reusable styling for floating action buttons outside the node
-const floatingBtnStyle = {
-    position: "absolute",
-    cursor: "pointer",
-    borderRadius: "50%",
-    border: "1px solid #4a5568",
-    background: "#ffffff",
-    color: "#2d3748",
-    width: "24px",
-    height: "24px",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    fontSize: "11px",
-    boxShadow: "0 2px 6px rgba(0,0,0,0.15)",
-    zIndex: 10,
-    transition: "transform 0.15s ease, background-color 0.15s ease",
+const getProfileRelations = (
+    memberId: string,
+    nodes: Array<{ id: string; type?: string; data?: { label?: string } }>,
+    edges: Edge[],
+): ProfileRelationGroup[] => {
+    const isKnownMember = (
+        person: { id: string; label: string } | undefined,
+    ): person is { id: string; label: string } => person !== undefined;
+    const members = new Map(
+        nodes
+            .filter((node) => node.type === "custom")
+            .map((node) => [
+                node.id,
+                { id: node.id, label: node.data?.label ?? "Unnamed member" },
+            ]),
+    );
+    const partnerEdges = edges.filter(
+        (edge) =>
+            edge.targetHandle === "left" || edge.targetHandle === "right",
+    );
+    const unionIds = new Set(
+        partnerEdges
+            .filter((edge) => edge.source === memberId)
+            .map((edge) => edge.target),
+    );
+    const partners = partnerEdges
+        .filter((edge) => unionIds.has(edge.target) && edge.source !== memberId)
+        .map((edge) => members.get(edge.source))
+        .filter(isKnownMember);
+
+    const coParents = edges
+        .filter(
+            (edge) =>
+                (edge.source === memberId || edge.target === memberId) &&
+                (edge.sourceHandle === "left-source" ||
+                    edge.sourceHandle === "right-source") &&
+                members.has(edge.source === memberId ? edge.target : edge.source),
+        )
+        .map((edge) =>
+            members.get(edge.source === memberId ? edge.target : edge.source),
+        )
+        .filter(isKnownMember);
+
+    const familyEdges = edges.filter(
+        (edge) =>
+            edge.type === "family" &&
+            (edge.sourceHandle === "bottom" ||
+                edge.sourceHandle === "bottom-source"),
+    );
+    const parents = familyEdges
+        .filter((edge) => edge.target === memberId)
+        .flatMap((edge) =>
+            nodes.find((node) => node.id === edge.source)?.type === "union"
+                ? partnerEdges
+                      .filter((partnerEdge) => partnerEdge.target === edge.source)
+                      .map((partnerEdge) => members.get(partnerEdge.source))
+                : [members.get(edge.source)],
+        )
+        .filter(
+            (person): person is { id: string; label: string } =>
+                isKnownMember(person) && person.id !== memberId,
+        );
+    const children = familyEdges
+        .filter(
+            (edge) =>
+                edge.source === memberId || unionIds.has(edge.source),
+        )
+        .map((edge) => members.get(edge.target))
+        .filter(isKnownMember);
+
+    const uniquePeople = (people: Array<{ id: string; label: string }>) =>
+        Array.from(new Map(people.map((person) => [person.id, person])).values());
+
+    return [
+        { label: "Parents", people: uniquePeople(parents) },
+        { label: "Partners", people: uniquePeople(partners) },
+        { label: "Co-parents", people: uniquePeople(coParents) },
+        { label: "Children", people: uniquePeople(children) },
+    ];
 };
+
+const floatingBtnClass =
+    "nodrag absolute z-10 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-slate-600 bg-white text-[11px] text-slate-800 shadow-[0_2px_6px_rgba(0,0,0,0.15)] transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-[0.45]";
+const relationshipChoiceClass =
+    "nodrag nopan block w-full cursor-pointer rounded-md border-0 bg-white p-2 text-left text-[13px] text-slate-800 hover:bg-slate-100";
 
 // 1. Custom Person Node Component
 const CustomNode = ({ id, data, selected }) => {
@@ -244,37 +317,19 @@ const CustomNode = ({ id, data, selected }) => {
 
     return (
         <div
-            style={{
-                background: "#ffffff",
-                border: selected ? "2px solid #3182ce" : "1px solid #cbd5e0",
-                borderRadius: "12px",
-                padding: "14px 18px",
-                boxShadow: selected
-                    ? "0 0 0 3px rgba(66, 153, 225, 0.3), 0 4px 12px rgba(0,0,0,0.1)"
-                    : "0 2px 8px rgba(0,0,0,0.06)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                boxSizing: "border-box",
-                width: MEMBER_NODE_WIDTH,
-                height: MEMBER_NODE_HEIGHT,
-                position: "relative",
-                overflow: "visible", // Allows floating buttons to render outside the node container
-            }}
+            className={`relative box-border flex h-[56px] w-[188px] items-center justify-center overflow-visible rounded-xl bg-white px-[18px] py-[14px] ${
+                selected
+                    ? "border-2 border-sky-600 shadow-[0_0_0_3px_rgba(66,153,225,0.3),0_4px_12px_rgba(0,0,0,0.1)]"
+                    : "border border-slate-300 shadow-[0_2px_8px_rgba(0,0,0,0.06)]"
+            }`}
         >
             {/* --- FLOATING ACTION BUTTONS (Visible when selected) --- */}
             {selected && (
                 <>
                     {/* Top (Add Parent Above) */}
                     <button
-                        className="nodrag"
+                        className={`${floatingBtnClass} left-1/2 top-[-13px] -translate-x-1/2`}
                         onClick={() => data.onAddNode(id, "above")}
-                        style={{
-                            ...floatingBtnStyle,
-                            top: "-13px",
-                            left: "50%",
-                            transform: "translateX(-50%)",
-                        }}
                         title="Add Parent / Ancestor Above"
                     >
                         ▲
@@ -282,22 +337,13 @@ const CustomNode = ({ id, data, selected }) => {
 
                     {/* Left (Add relationship) */}
                     <button
-                        className="nodrag"
+                        className={`${floatingBtnClass} left-[-13px] top-1/2 -translate-y-1/2`}
                         disabled={data.occupiedSides.left}
                         onClick={() =>
                             setRelationshipActionSide((side) =>
                                 side === "left" ? null : "left",
                             )
                         }
-                        style={{
-                            ...floatingBtnStyle,
-                            top: "50%",
-                            left: "-13px",
-                            transform: "translateY(-50%)",
-                            ...(data.occupiedSides.left
-                                ? { cursor: "not-allowed", opacity: 0.45 }
-                                : {}),
-                        }}
                         title={
                             data.occupiedSides.left
                                 ? "This member already has a relationship on the left"
@@ -309,22 +355,13 @@ const CustomNode = ({ id, data, selected }) => {
 
                     {/* Right (Add relationship) */}
                     <button
-                        className="nodrag"
+                        className={`${floatingBtnClass} right-[-13px] top-1/2 -translate-y-1/2`}
                         disabled={data.occupiedSides.right}
                         onClick={() =>
                             setRelationshipActionSide((side) =>
                                 side === "right" ? null : "right",
                             )
                         }
-                        style={{
-                            ...floatingBtnStyle,
-                            top: "50%",
-                            right: "-13px",
-                            transform: "translateY(-50%)",
-                            ...(data.occupiedSides.right
-                                ? { cursor: "not-allowed", opacity: 0.45 }
-                                : {}),
-                        }}
                         title={
                             data.occupiedSides.right
                                 ? "This member already has a relationship on the right"
@@ -336,35 +373,18 @@ const CustomNode = ({ id, data, selected }) => {
 
                     {relationshipActionSide && (
                         <div
-                            className="nodrag nopan"
-                            style={{
-                                position: "absolute",
-                                top: "50%",
-                                [relationshipActionSide]: "18px",
-                                transform: `translate(${
-                                    relationshipActionSide === "left" ? "-100%" : "0"
-                                }, -50%)`,
-                                zIndex: 20,
-                                width: "190px",
-                                padding: "8px",
-                                border: "1px solid #cbd5e0",
-                                borderRadius: "10px",
-                                background: "#ffffff",
-                                boxShadow: "0 4px 14px rgba(0,0,0,0.15)",
-                            }}
+                            className={`nodrag nopan absolute top-1/2 z-20 w-[190px] -translate-y-1/2 rounded-[10px] border border-slate-300 bg-white p-2 shadow-[0_4px_14px_rgba(0,0,0,0.15)] ${
+                                relationshipActionSide === "left"
+                                    ? "right-[18px] -translate-x-full"
+                                    : "left-[18px]"
+                            }`}
                         >
                             <div
-                                style={{
-                                    padding: "4px 8px 8px",
-                                    color: "#718096",
-                                    fontSize: "12px",
-                                    fontWeight: "600",
-                                }}
+                                className="px-2 pb-2 pt-1 text-xs font-semibold text-slate-500"
                             >
                                 Add on the {relationshipActionSide}
                             </div>
                             <button
-                                className="nodrag nopan"
                                 onClick={() => {
                                     data.onAddNode(
                                         id,
@@ -374,12 +394,11 @@ const CustomNode = ({ id, data, selected }) => {
                                     );
                                     setRelationshipActionSide(null);
                                 }}
-                                style={relationshipChoiceStyle}
+                                className={relationshipChoiceClass}
                             >
                                 Partner (solid line)
                             </button>
                             <button
-                                className="nodrag nopan"
                                 onClick={() => {
                                     data.onAddNode(
                                         id,
@@ -389,7 +408,7 @@ const CustomNode = ({ id, data, selected }) => {
                                     );
                                     setRelationshipActionSide(null);
                                 }}
-                                style={relationshipChoiceStyle}
+                                className={relationshipChoiceClass}
                             >
                                 Co-parent (dashed line)
                             </button>
@@ -398,19 +417,13 @@ const CustomNode = ({ id, data, selected }) => {
 
                     {/* Bottom (Add Child Below) */}
                     <button
-                        className="nodrag"
+                        className={`${floatingBtnClass} bottom-[-13px] left-1/2 -translate-x-1/2`}
                         onClick={() => {
                             if (data.relationships.length > 1) {
                                 setShowRelationshipChoices((show) => !show);
                             } else {
                                 data.onAddNode(id, "below");
                             }
-                        }}
-                        style={{
-                            ...floatingBtnStyle,
-                            bottom: "-13px",
-                            left: "50%",
-                            transform: "translateX(-50%)",
                         }}
                         title={
                             data.relationships.length > 1
@@ -423,51 +436,31 @@ const CustomNode = ({ id, data, selected }) => {
 
                     {showRelationshipChoices && data.relationships.length > 1 && (
                         <div
-                            className="nodrag nopan"
-                            style={{
-                                position: "absolute",
-                                top: "calc(100% + 18px)",
-                                left: "50%",
-                                transform: "translateX(-50%)",
-                                zIndex: 20,
-                                minWidth: "220px",
-                                padding: "8px",
-                                border: "1px solid #cbd5e0",
-                                borderRadius: "10px",
-                                background: "#ffffff",
-                                boxShadow: "0 4px 14px rgba(0,0,0,0.15)",
-                            }}
+                            className="nodrag nopan absolute left-1/2 top-[calc(100%_+_18px)] z-20 min-w-[220px] -translate-x-1/2 rounded-[10px] border border-slate-300 bg-white p-2 shadow-[0_4px_14px_rgba(0,0,0,0.15)]"
                         >
                             <div
-                                style={{
-                                    padding: "4px 8px 8px",
-                                    color: "#718096",
-                                    fontSize: "12px",
-                                    fontWeight: "600",
-                                }}
+                                className="px-2 pb-2 pt-1 text-xs font-semibold text-slate-500"
                             >
                                 Add child with
                             </div>
                             {data.relationships.map((relationship) => (
                                 <button
                                     key={relationship.unionId}
-                                    className="nodrag nopan"
                                     onClick={() => {
                                         data.onAddNode(id, "below", relationship.unionId);
                                         setShowRelationshipChoices(false);
                                     }}
-                                    style={relationshipChoiceStyle}
+                                    className={relationshipChoiceClass}
                                 >
                                     {relationship.partnerLabel}
                                 </button>
                             ))}
                             <button
-                                className="nodrag nopan"
                                 onClick={() => {
                                     data.onAddNode(id, "below", null);
                                     setShowRelationshipChoices(false);
                                 }}
-                                style={relationshipChoiceStyle}
+                                className={relationshipChoiceClass}
                             >
                                 No partner
                             </button>
@@ -476,16 +469,8 @@ const CustomNode = ({ id, data, selected }) => {
 
                     {/* Top-Right (Delete Member) */}
                     <button
-                        className="nodrag"
+                        className={`${floatingBtnClass} right-[-10px] top-[-10px] border-red-200 bg-red-50 text-red-600 hover:bg-red-100`}
                         onClick={() => data.onRemove(id)}
-                        style={{
-                            ...floatingBtnStyle,
-                            top: "-10px",
-                            right: "-10px",
-                            background: "#fff5f5",
-                            color: "#e53e3e",
-                            borderColor: "#feb2b2",
-                        }}
                         title="Remove Member"
                     >
                         ✕
@@ -494,97 +479,86 @@ const CustomNode = ({ id, data, selected }) => {
             )}
 
             {/* --- NODE INPUT FIELD --- */}
+            {data.profilePicture && (
+                <img
+                    src={data.profilePicture}
+                    alt=""
+                    className="h-[30px] w-[30px] shrink-0 rounded-full object-cover"
+                />
+            )}
+            <button
+                className="nodrag absolute bottom-1 right-1 z-[2] h-[18px] w-[18px] cursor-pointer rounded-full border border-slate-300 bg-white p-0 text-[11px] leading-4 text-slate-600"
+                type="button"
+                aria-label={`Open ${data.label}'s profile`}
+                title="Open profile"
+                onClick={(event) => {
+                    event.stopPropagation();
+                    data.onOpenProfile(id);
+                }}
+            >
+                i
+            </button>
             <input
-                className="nodrag"
+                className={`nodrag min-w-0 flex-1 border-0 bg-transparent text-center text-sm font-semibold text-slate-800 outline-none ${
+                    data.profilePicture ? "" : "w-full"
+                }`}
                 type="text"
                 value={data.label}
                 onChange={(e) => data.onRename(id, e.target.value)}
-                style={{
-                    border: "none",
-                    textAlign: "center",
-                    width: "100%",
-                    outline: "none",
-                    background: "transparent",
-                    fontWeight: "600",
-                    color: "#2d3748",
-                    fontSize: "14px",
-                }}
             />
 
             {/* Connection Handles */}
-            <Handle type="target" position={Position.Top} id="top-target" style={{ opacity: 0 }} />
-            <Handle type="source" position={Position.Top} id="top-source" style={{ opacity: 0 }} />
+            <Handle type="target" position={Position.Top} id="top-target" className="opacity-0" />
+            <Handle type="source" position={Position.Top} id="top-source" className="opacity-0" />
             <Handle
                 type="target"
                 position={Position.Bottom}
                 id="bottom-target"
-                style={{ opacity: 0 }}
+                className="opacity-0"
             />
             <Handle
                 type="source"
                 position={Position.Bottom}
                 id="bottom-source"
-                style={{ opacity: 0 }}
+                className="opacity-0"
             />
             <Handle
                 type="target"
                 position={Position.Left}
                 id="left-target"
-                style={{ opacity: 0 }}
+                className="opacity-0"
             />
             <Handle
                 type="source"
                 position={Position.Left}
                 id="left-source"
-                style={{ opacity: 0 }}
+                className="opacity-0"
             />
             <Handle
                 type="target"
                 position={Position.Right}
                 id="right-target"
-                style={{ opacity: 0 }}
+                className="opacity-0"
             />
             <Handle
                 type="source"
                 position={Position.Right}
                 id="right-source"
-                style={{ opacity: 0 }}
+                className="opacity-0"
             />
         </div>
     );
 };
 
-const relationshipChoiceStyle = {
-    display: "block",
-    width: "100%",
-    padding: "8px",
-    border: "none",
-    borderRadius: "6px",
-    background: "#ffffff",
-    color: "#2d3748",
-    cursor: "pointer",
-    textAlign: "left",
-    fontSize: "13px",
-};
-
 // 2. Union Node Component (Branching dot between partners)
 const UnionNode = () => (
     <div
-        style={{
-            width: UNION_NODE_SIZE,
-            height: UNION_NODE_SIZE,
-            background: "#3182ce",
-            border: "2px solid #ffffff",
-            borderRadius: "50%",
-            boxShadow: "0 0 0 2px #3182ce",
-            boxSizing: "border-box",
-            position: "relative",
-        }}
+        className="relative box-border h-[10px] w-[10px] rounded-full border-2 border-white bg-sky-600 shadow-[0_0_0_2px_#3182ce]"
     >
-        <Handle type="target" position={Position.Left} id="left" style={{ opacity: 0 }} />
-        <Handle type="target" position={Position.Right} id="right" style={{ opacity: 0 }} />
-        <Handle type="source" position={Position.Bottom} id="bottom" style={{ opacity: 0 }} />
-        <Handle type="target" position={Position.Top} id="top" style={{ opacity: 0 }} />
+        <Handle type="target" position={Position.Left} id="left" className="opacity-0" />
+        <Handle type="target" position={Position.Right} id="right" className="opacity-0" />
+        <Handle type="source" position={Position.Bottom} id="bottom" className="opacity-0" />
+        <Handle type="target" position={Position.Top} id="top" className="opacity-0" />
     </div>
 );
 
@@ -601,6 +575,13 @@ export function App() {
         },
     ]);
     const [edges, setEdges] = useState([]);
+    const [profiles, setProfiles] = useState<
+        Record<
+            string,
+            { profilePicture?: string; description?: string; albums: MemberAlbum[] }
+        >
+    >({});
+    const [profileMemberId, setProfileMemberId] = useState<string | null>(null);
 
     const getUnionNodesForParent = useCallback((parentId, currentNodes, currentEdges) => {
         const parentEdges = currentEdges.filter(
@@ -862,6 +843,14 @@ export function App() {
 
     const removeNode = useCallback(
         (nodeId) => {
+            setProfiles((prev) => {
+                const next = { ...prev };
+                delete next[nodeId];
+                return next;
+            });
+            setProfileMemberId((currentId) =>
+                currentId === nodeId ? null : currentId,
+            );
             const relatedUnions = edges
                 .filter(
                     (edge) =>
@@ -935,6 +924,28 @@ export function App() {
             )
         );
     }, []);
+
+    const updateProfile = useCallback(
+        (
+            memberId: string,
+            updates: Partial<{
+                profilePicture: string;
+                description: string;
+                albums: MemberAlbum[];
+            }>,
+        ) => {
+            setProfiles((previousProfiles) => ({
+                ...previousProfiles,
+                [memberId]: {
+                    profilePicture: previousProfiles[memberId]?.profilePicture,
+                    description: previousProfiles[memberId]?.description,
+                    albums: previousProfiles[memberId]?.albums ?? [],
+                    ...updates,
+                },
+            }));
+        },
+        [],
+    );
 
     // Keep members in their generation rows while allowing horizontal movement.
     const onNodesChange = useCallback(
@@ -1079,6 +1090,10 @@ export function App() {
             ...node,
             data: {
                 ...node.data,
+                profilePicture:
+                    node.type === "custom"
+                        ? profiles[node.id]?.profilePicture
+                        : undefined,
                 relationships:
                     node.type === "custom"
                         ? edges
@@ -1121,9 +1136,10 @@ export function App() {
                 onAddNode: addNode,
                 onRemove: removeNode,
                 onRename: renameNode,
+                onOpenProfile: setProfileMemberId,
             },
         }));
-    }, [nodes, edges, addNode, removeNode, renameNode]);
+    }, [nodes, edges, profiles, addNode, removeNode, renameNode]);
 
     const flowEdges = useMemo(() => {
         const verticalEdges = edges.filter(
@@ -1225,15 +1241,43 @@ export function App() {
     }, [edges, nodes]);
 
     const hasMembers = nodes.some((node) => node.type === "custom");
+    const profileNode = nodes.find(
+        (node) => node.id === profileMemberId && node.type === "custom",
+    );
+    const profileMember: ProfilePerson | null = profileNode
+        ? {
+              id: profileNode.id,
+              label: profileNode.data.label,
+              ...profiles[profileNode.id],
+              albums: profiles[profileNode.id]?.albums ?? [],
+          }
+        : null;
+    const profilePeople = nodes
+        .filter((node) => node.type === "custom")
+        .map((node) => ({
+            id: node.id,
+            label: node.data.label || "Unnamed member",
+        }));
 
     return (
-        <div style={{ width: "100vw", height: "100vh", position: "relative" }}>
+        <div className="relative h-screen w-screen">
             {hasMembers ? (
                 <ReactFlow
                     nodes={flowNodes}
                     edges={flowEdges}
                     onNodesChange={onNodesChange}
                     onEdgesChange={onEdgesChange}
+                    onNodeClick={(event, node) => {
+                        if (
+                            event.target instanceof HTMLElement &&
+                            event.target.closest("button, input, label")
+                        ) {
+                            return;
+                        }
+                        if (node.type === "custom") {
+                            setProfileMemberId(node.id);
+                        }
+                    }}
                     fitView
                     nodeTypes={nodeTypes}
                     edgeTypes={edgeTypes}
@@ -1245,23 +1289,26 @@ export function App() {
             ) : (
                 <button
                     onClick={addRootNode}
-                    style={{
-                        position: "absolute",
-                        top: "50%",
-                        left: "50%",
-                        transform: "translate(-50%, -50%)",
-                        padding: "12px 20px",
-                        border: "none",
-                        borderRadius: "8px",
-                        background: "#3182ce",
-                        color: "#ffffff",
-                        cursor: "pointer",
-                        fontSize: "16px",
-                        fontWeight: "600",
-                    }}
+                    className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-lg border-0 bg-sky-600 px-5 py-3 text-base font-semibold text-white hover:bg-sky-700"
                 >
                     Add Member
                 </button>
+            )}
+            {profileMember && (
+                <MemberProfilePanel
+                    member={profileMember}
+                    people={profilePeople.filter(
+                        (person) => person.id !== profileMember.id,
+                    )}
+                    relations={getProfileRelations(
+                        profileMember.id,
+                        nodes,
+                        edges,
+                    )}
+                    onClose={() => setProfileMemberId(null)}
+                    onOpenPerson={setProfileMemberId}
+                    onUpdate={updateProfile}
+                />
             )}
         </div>
     );

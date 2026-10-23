@@ -19,6 +19,17 @@ const UNION_NODE_SIZE = 10;
 const GENERATION_GAP = 220;
 const HORIZONTAL_GAP = 52;
 
+const isRelationshipSideOccupied = (
+    nodeId: string,
+    side: "left" | "right",
+    edges: Edge[],
+): boolean => {
+    const sourceHandle = side === "left" ? "left-source" : "right-source";
+    return edges.some(
+        (edge) => edge.source === nodeId && edge.sourceHandle === sourceHandle,
+    );
+};
+
 type FamilyEdgeData = {
     routeY: number;
     childBarLeft: number;
@@ -131,23 +142,50 @@ const layoutFamilyGeneration = <TNode extends LayoutNode>(
 
     if (!families.length) return nodes;
 
-    const familyGap = MEMBER_NODE_WIDTH + HORIZONTAL_GAP;
-    const totalWidth =
-        families.reduce((width, family) => width + family.width, 0) +
-        familyGap * (families.length - 1);
-    const centerX =
-        (families[0].centerX + families[families.length - 1].centerX) / 2;
-    let nextX = centerX - totalWidth / 2;
     const childPositions = new Map<string, { x: number; y: number }>();
+    const placedFamilyRanges: Array<{ left: number; right: number }> = [];
+    const positionedChildIds = new Set(families.flatMap((family) => family.childIds));
+    const rowY = generationY + GENERATION_GAP;
+    const occupiedRanges = nodes
+        .filter(
+            (node) =>
+                node.type === "custom" &&
+                Math.abs(node.position.y - rowY) <= 1 &&
+                !positionedChildIds.has(node.id),
+        )
+        .map((node) => ({
+            left: node.position.x,
+            right: node.position.x + MEMBER_NODE_WIDTH,
+        }));
+    const familyGap = MEMBER_NODE_WIDTH + HORIZONTAL_GAP;
 
     families.forEach((family) => {
+        let familyLeft = family.centerX - family.width / 2;
+        while (
+            [...occupiedRanges, ...placedFamilyRanges].some(
+                (range) =>
+                    familyLeft < range.right + familyGap &&
+                    familyLeft + family.width + familyGap > range.left,
+            )
+        ) {
+            const blockingRanges = [...occupiedRanges, ...placedFamilyRanges].filter(
+                (range) =>
+                    familyLeft < range.right + familyGap &&
+                    familyLeft + family.width + familyGap > range.left,
+            );
+            familyLeft = Math.max(...blockingRanges.map((range) => range.right)) + familyGap;
+        }
+
         family.childIds.forEach((childId, index) => {
             childPositions.set(childId, {
-                x: nextX + index * (MEMBER_NODE_WIDTH + HORIZONTAL_GAP),
-                y: generationY + GENERATION_GAP,
+                x: familyLeft + index * (MEMBER_NODE_WIDTH + HORIZONTAL_GAP),
+                y: rowY,
             });
         });
-        nextX += family.width + familyGap;
+        placedFamilyRanges.push({
+            left: familyLeft,
+            right: familyLeft + family.width,
+        });
     });
 
     return nodes.map((node): TNode => {
@@ -202,6 +240,7 @@ const floatingBtnStyle = {
 // 1. Custom Person Node Component
 const CustomNode = ({ id, data, selected }) => {
     const [showRelationshipChoices, setShowRelationshipChoices] = useState(false);
+    const [relationshipActionSide, setRelationshipActionSide] = useState(null);
 
     return (
         <div
@@ -241,35 +280,121 @@ const CustomNode = ({ id, data, selected }) => {
                         ▲
                     </button>
 
-                    {/* Left (Add Partner Left) */}
+                    {/* Left (Add relationship) */}
                     <button
                         className="nodrag"
-                        onClick={() => data.onAddNode(id, "left")}
+                        disabled={data.occupiedSides.left}
+                        onClick={() =>
+                            setRelationshipActionSide((side) =>
+                                side === "left" ? null : "left",
+                            )
+                        }
                         style={{
                             ...floatingBtnStyle,
                             top: "50%",
                             left: "-13px",
                             transform: "translateY(-50%)",
+                            ...(data.occupiedSides.left
+                                ? { cursor: "not-allowed", opacity: 0.45 }
+                                : {}),
                         }}
-                        title="Add Partner / Co-Parent Left"
+                        title={
+                            data.occupiedSides.left
+                                ? "This member already has a relationship on the left"
+                                : "Add partner or co-parent on the left"
+                        }
                     >
                         ◄
                     </button>
 
-                    {/* Right (Add Partner Right) */}
+                    {/* Right (Add relationship) */}
                     <button
                         className="nodrag"
-                        onClick={() => data.onAddNode(id, "right")}
+                        disabled={data.occupiedSides.right}
+                        onClick={() =>
+                            setRelationshipActionSide((side) =>
+                                side === "right" ? null : "right",
+                            )
+                        }
                         style={{
                             ...floatingBtnStyle,
                             top: "50%",
                             right: "-13px",
                             transform: "translateY(-50%)",
+                            ...(data.occupiedSides.right
+                                ? { cursor: "not-allowed", opacity: 0.45 }
+                                : {}),
                         }}
-                        title="Add Partner / Co-Parent Right"
+                        title={
+                            data.occupiedSides.right
+                                ? "This member already has a relationship on the right"
+                                : "Add partner or co-parent on the right"
+                        }
                     >
                         ►
                     </button>
+
+                    {relationshipActionSide && (
+                        <div
+                            className="nodrag nopan"
+                            style={{
+                                position: "absolute",
+                                top: "50%",
+                                [relationshipActionSide]: "18px",
+                                transform: `translate(${
+                                    relationshipActionSide === "left" ? "-100%" : "0"
+                                }, -50%)`,
+                                zIndex: 20,
+                                width: "190px",
+                                padding: "8px",
+                                border: "1px solid #cbd5e0",
+                                borderRadius: "10px",
+                                background: "#ffffff",
+                                boxShadow: "0 4px 14px rgba(0,0,0,0.15)",
+                            }}
+                        >
+                            <div
+                                style={{
+                                    padding: "4px 8px 8px",
+                                    color: "#718096",
+                                    fontSize: "12px",
+                                    fontWeight: "600",
+                                }}
+                            >
+                                Add on the {relationshipActionSide}
+                            </div>
+                            <button
+                                className="nodrag nopan"
+                                onClick={() => {
+                                    data.onAddNode(
+                                        id,
+                                        relationshipActionSide,
+                                        undefined,
+                                        "partner",
+                                    );
+                                    setRelationshipActionSide(null);
+                                }}
+                                style={relationshipChoiceStyle}
+                            >
+                                Partner (solid line)
+                            </button>
+                            <button
+                                className="nodrag nopan"
+                                onClick={() => {
+                                    data.onAddNode(
+                                        id,
+                                        relationshipActionSide,
+                                        undefined,
+                                        "coparent",
+                                    );
+                                    setRelationshipActionSide(null);
+                                }}
+                                style={relationshipChoiceStyle}
+                            >
+                                Co-parent (dashed line)
+                            </button>
+                        </div>
+                    )}
 
                     {/* Bottom (Add Child Below) */}
                     <button
@@ -499,7 +624,14 @@ export function App() {
     }, []);
 
     const addNode = useCallback(
-        (parentId, direction, selectedUnionId) => {
+        (parentId, direction, selectedUnionId, relationshipType = "partner") => {
+            if (
+                (direction === "left" || direction === "right") &&
+                isRelationshipSideOccupied(parentId, direction, edges)
+            ) {
+                return;
+            }
+
             const newNodeId = `n_${Date.now()}`;
             const unionNodeId = `union_${Date.now()}`;
 
@@ -560,7 +692,10 @@ export function App() {
                 let updatedNodes = [...prevNodes, newNode];
 
                 // Give each added partner their own relationship point.
-                if (direction === "left" || direction === "right") {
+                if (
+                    (direction === "left" || direction === "right") &&
+                    relationshipType === "partner"
+                ) {
                     const unionNode = {
                         id: unionNodeId,
                         type: "union",
@@ -634,37 +769,59 @@ export function App() {
                         type: "family",
                     });
                 } else if (direction === "left" || direction === "right") {
-                    if (getUnionNodesForParent(parentId, nodes, prevEdges).length === 0) {
-                        newEdges = newEdges.map((edge) =>
-                            edge.source === parentId &&
-                            edge.sourceHandle === "bottom-source"
-                                ? {
-                                      ...edge,
-                                      source: unionNodeId,
-                                      sourceHandle: "bottom",
-                                  }
-                                : edge,
+                    if (relationshipType === "coparent") {
+                        newEdges.push({
+                            id: `e-${parentId}-${newNodeId}-coparent`,
+                            source: parentId,
+                            target: newNodeId,
+                            sourceHandle:
+                                direction === "left" ? "left-source" : "right-source",
+                            targetHandle:
+                                direction === "left" ? "right-target" : "left-target",
+                            type: "straight",
+                            style: {
+                                stroke: "#805ad5",
+                                strokeDasharray: "7 5",
+                                strokeWidth: 2,
+                            },
+                        });
+                    } else {
+                        if (getUnionNodesForParent(parentId, nodes, prevEdges).length === 0) {
+                            newEdges = newEdges.map((edge) =>
+                                edge.source === parentId &&
+                                edge.sourceHandle === "bottom-source"
+                                    ? {
+                                          ...edge,
+                                          source: unionNodeId,
+                                          sourceHandle: "bottom",
+                                      }
+                                    : edge,
+                            );
+                        }
+
+                        newEdges.push(
+                            {
+                                id: `e-${parentId}-${unionNodeId}`,
+                                source: parentId,
+                                target: unionNodeId,
+                                sourceHandle:
+                                    direction === "left" ? "left-source" : "right-source",
+                                targetHandle: direction === "left" ? "right" : "left",
+                                type: "straight",
+                                style: { stroke: "#3182ce", strokeWidth: 2 },
+                            },
+                            {
+                                id: `e-${newNodeId}-${unionNodeId}`,
+                                source: newNodeId,
+                                target: unionNodeId,
+                                sourceHandle:
+                                    direction === "left" ? "right-source" : "left-source",
+                                targetHandle: direction === "left" ? "left" : "right",
+                                type: "straight",
+                                style: { stroke: "#3182ce", strokeWidth: 2 },
+                            },
                         );
                     }
-
-                    newEdges.push(
-                        {
-                            id: `e-${parentId}-${unionNodeId}`,
-                            source: parentId,
-                            target: unionNodeId,
-                            sourceHandle: direction === "left" ? "left-source" : "right-source",
-                            targetHandle: direction === "left" ? "right" : "left",
-                            type: "straight",
-                        },
-                        {
-                            id: `e-${newNodeId}-${unionNodeId}`,
-                            source: newNodeId,
-                            target: unionNodeId,
-                            sourceHandle: direction === "left" ? "right-source" : "left-source",
-                            targetHandle: direction === "left" ? "left" : "right",
-                            type: "straight",
-                        },
-                    );
                 } else if (direction === "below") {
                     const unionNodes = getUnionNodesForParent(parentId, nodes, prevEdges);
                     const unionNode =
@@ -954,6 +1111,13 @@ export function App() {
                                       : [];
                               })
                         : [],
+                occupiedSides:
+                    node.type === "custom"
+                        ? {
+                              left: isRelationshipSideOccupied(node.id, "left", edges),
+                              right: isRelationshipSideOccupied(node.id, "right", edges),
+                          }
+                        : { left: true, right: true },
                 onAddNode: addNode,
                 onRemove: removeNode,
                 onRename: renameNode,

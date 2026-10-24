@@ -16,26 +16,18 @@ interface PersonJson {
     birthDate: IsoDate | null;
     deathDate: IsoDate | null;
     children: PersonId[];
-    partners: PersonId[];
+    partner: PersonId | null;
     profile: ImagePath | null;
     gallery: ImagePath[];
+    x: number;
+    y: number;
 }
 
 interface FamilyTreeJson {
     members: Record<PersonId, PersonJson>;
 }
 
-const loadFamilyTreeJson = async () => {
-    try {
-        return await loadJson<FamilyTreeJson>("familyTree.json");
-    } catch (error) {
-        if (error instanceof Error) {
-            console.error("Failed to load family tree JSON:", error);
-            return { members: {} } as FamilyTreeJson;
-        }
-    }
-};
-
+const loadFamilyTreeJson = () => loadJson<FamilyTreeJson>("familyTree.json");
 const saveFamilyTreeJson = (data: FamilyTreeJson) => saveJson(data, "familyTree.json");
 
 export class Person {
@@ -46,9 +38,11 @@ export class Person {
     public deathDate: Date | null = null;
     public parents: Set<Person> = new Set();
     public children: Set<Person> = new Set();
-    public partners: Set<Person> = new Set();
+    public partner: Person | null = null;
     public profile: ImagePath | null = null;
     public gallery: ImagePath[] = [];
+    public x: number = 0;
+    public y: number = 0;
 
     /**
      * Creates an empty Person.
@@ -70,6 +64,8 @@ export class Person {
         person.deathDate = parseDate(json.deathDate);
         person.profile = json.profile;
         person.gallery = [...json.gallery];
+        person.x = json.x;
+        person.y = json.y;
 
         return person;
     }
@@ -85,9 +81,11 @@ export class Person {
             birthDate: formatDate(this.birthDate),
             deathDate: formatDate(this.deathDate),
             children: Array.from(this.children, (child) => child.id),
-            partners: Array.from(this.partners, (partner) => partner.id),
+            partner: this.partner?.id ?? null,
             profile: this.profile,
             gallery: [...this.gallery],
+            x: this.x,
+            y: this.y,
         };
     }
 
@@ -111,14 +109,14 @@ export class Person {
         child.parents.delete(this);
     }
 
-    public addPartner(partner: Person): void {
-        this.partners.add(partner);
-        partner.partners.add(this);
+    public setPartner(partner: Person): void {
+        this.partner = partner;
+        partner.partner = this;
     }
 
     public removePartner(partner: Person): void {
-        this.partners.delete(partner);
-        partner.partners.delete(this);
+        this.partner = null;
+        partner.partner = null;
     }
 }
 
@@ -149,8 +147,8 @@ export class FamilyTree {
                 person.addChild(tree.members[childId]);
             }
 
-            for (const partnerId of personJson.partners) {
-                person.addPartner(tree.members[partnerId]);
+            if (personJson.partner) {
+                person.setPartner(tree.members[personJson.partner]);
             }
         }
 

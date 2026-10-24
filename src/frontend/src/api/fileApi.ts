@@ -1,14 +1,6 @@
-function makeUrl(action: "load" | "save", file: string, dir?: string): string {
-    if (dir) {
-        return `/api/${action}/${file}?dir=${encodeURIComponent(dir)}`;
-    } else {
-        return `/api/${action}/${file}`;
-    }
-}
-
 /** @returns The response object or null if the server returns 404 Not Found. */
-async function loadFile(file: string, dir?: string): Promise<Response | null> {
-    const response = await fetch(makeUrl("load", file, dir));
+async function loadFile(path: string): Promise<Response | null> {
+    const response = await fetch("/api/load?path=" + encodeURIComponent(path));
 
     if (response.status === 404) {
         return null;
@@ -21,9 +13,9 @@ async function loadFile(file: string, dir?: string): Promise<Response | null> {
     return response;
 }
 
-async function saveFile(data: Blob | string, file: string, dir?: string): Promise<void> {
+async function saveFile(data: Blob | string, path: string): Promise<void> {
     // We don't set Content-Type because the backend treats all files as BLOBs
-    const response = await fetch(makeUrl("save", file, dir), {
+    const response = await fetch("/api/save?path=" + encodeURIComponent(path), {
         method: "POST",
         body: data,
     });
@@ -33,20 +25,52 @@ async function saveFile(data: Blob | string, file: string, dir?: string): Promis
     }
 }
 
-export async function loadJson<T>(file: string, dir?: string): Promise<T | null> {
-    const response = await loadFile(file, dir);
+/**
+ * @returns The list of files in the specified directory,
+ * or an empty array if the server returns 404 Not Found.
+ */
+export async function listFiles(dir: string): Promise<string[]> {
+    const response = await fetch("/api/list?path=" + encodeURIComponent(dir));
+
+    if (response.status === 404) {
+        return [];
+    }
+
+    if (!response.ok) {
+        throw new Error(`Failed to list files: ${response.status} ${response.statusText}`);
+    }
+
+    return await response.json() as string[];
+}
+
+export async function renameFile(oldPath: string, newPath: string): Promise<void> {
+    const oldParam = encodeURIComponent(oldPath);
+    const newParam = encodeURIComponent(newPath);
+    const response = await fetch(`/api/rename?old=${oldParam}&new=${newParam}`, {
+        method: "POST",
+    });
+
+    if (!response.ok) {
+        throw new Error(`Failed to rename file: ${response.status} ${response.statusText}`);
+    }
+}
+
+/** @returns The parsed JSON data or null if the server returns 404 Not Found. */
+export async function loadJson<T>(path: string): Promise<T | null> {
+    const response = await loadFile(path);
     return response ? await response.json() as T : null;
 }
 
-export async function loadBlob(file: string, dir?: string): Promise<Blob | null> {
-    const response = await loadFile(file, dir);
+/** @returns The loaded BLOB or null if the server returns 404 Not Found. */
+export async function loadBlob(path: string): Promise<Blob | null> {
+    const response = await loadFile(path);
     return response ? await response.blob() : null;
 }
 
-export async function saveJson<T>(data: T, file: string, dir?: string): Promise<void> {
-    await saveFile(JSON.stringify(data), file, dir);
+export async function saveJson<T>(data: T, path: string): Promise<void> {
+    await saveFile(JSON.stringify(data), path);
 }
 
-export async function saveBlob(data: Blob, file: string, dir?: string): Promise<void> {
-    await saveFile(data, file, dir);
+export async function saveBlob(data: Blob, path: string): Promise<void> {
+    await saveFile(data, path);
 }

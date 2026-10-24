@@ -6,8 +6,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 @SpringBootApplication
 public class ArchivatemeApplication {
 
-	public static void main(String[] args) {
-		SpringApplication.run(ArchivatemeApplication.class, args);
-	}
-
+    public static void main(String[] args) {
+        SpringApplication.run(ArchivatemeApplication.class, args);
+    }
 }

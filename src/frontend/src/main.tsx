@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import "./index.css";
 // import { App } from "./App.tsx";
 import { FamilyTreeView } from "./familyTreeView.tsx";
-import { FamilyTree, Person } from "./model/familyTree.tsx";
+import { FamilyTree, Person } from "./domain/familyTree.ts";
 
 const familyTree = new FamilyTree();
 const p1 = familyTree.newPerson();

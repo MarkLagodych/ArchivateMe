@@ -1,14 +1,10 @@
 import { loadJson, saveJson } from "../api/fileApi.ts";
 
 /** UUID */
-type PersonId = string;
+export type PersonId = string;
 
 /** ISO date string */
-type IsoDate = string;
-
-// TODO: store image descriptions in text files with similar names but .json extension alongside
-// the corresponding image files
-type ImagePath = string;
+export type IsoDate = string;
 
 interface PersonJson {
     name: string;
@@ -17,8 +13,6 @@ interface PersonJson {
     deathDate: IsoDate | null;
     children: PersonId[];
     partner: PersonId | null;
-    profile: ImagePath | null;
-    gallery: ImagePath[];
     x: number;
     y: number;
 }
@@ -39,8 +33,6 @@ export class Person {
     public parents: Set<Person> = new Set();
     public children: Set<Person> = new Set();
     public partner: Person | null = null;
-    public profile: ImagePath | null = null;
-    public gallery: ImagePath[] = [];
     public x: number = 0;
     public y: number = 0;
 
@@ -62,8 +54,6 @@ export class Person {
         person.description = json.description;
         person.birthDate = parseDate(json.birthDate);
         person.deathDate = parseDate(json.deathDate);
-        person.profile = json.profile;
-        person.gallery = [...json.gallery];
         person.x = json.x;
         person.y = json.y;
 
@@ -82,8 +72,6 @@ export class Person {
             deathDate: formatDate(this.deathDate),
             children: Array.from(this.children, (child) => child.id),
             partner: this.partner?.id ?? null,
-            profile: this.profile,
-            gallery: [...this.gallery],
             x: this.x,
             y: this.y,
         };

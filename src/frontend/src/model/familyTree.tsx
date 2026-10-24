@@ -118,6 +118,20 @@ export class Person {
         this.partner = null;
         partner.partner = null;
     }
+
+    public removeAll(): void {
+        for (const parent of this.parents) {
+            this.removeParent(parent);
+        }
+
+        for (const child of this.children) {
+            this.removeChild(child);
+        }
+
+        if (this.partner) {
+            this.removePartner(this.partner);
+        }
+    }
 }
 
 export class FamilyTree {
@@ -132,8 +146,9 @@ export class FamilyTree {
 
         const json = await loadFamilyTreeJson();
 
+        // If the file does not exist, return an empty tree
         if (!json) {
-            return tree; // Return empty tree
+            return tree;
         }
 
         for (const [id, personJson] of Object.entries(json.members)) {
@@ -165,5 +180,20 @@ export class FamilyTree {
         }
 
         await saveFamilyTreeJson(json);
+    }
+
+    public newPerson(): Person {
+        const person = new Person();
+        this.members[person.id] = person;
+        return person;
+    }
+
+    public removePerson(person: Person): void {
+        person.removeAll();
+        delete this.members[person.id];
+    }
+
+    get allMembers(): Person[] {
+        return Object.values(this.members);
     }
 }

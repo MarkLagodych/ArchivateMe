@@ -92,28 +92,52 @@ export class Person {
     public addParent(parent: Person): void {
         this.parents.add(parent);
         parent.children.add(this);
+
+        if (parent.partner) {
+            this.parents.add(parent.partner);
+            parent.partner.children.add(this);
+        }
     }
 
     public removeParent(parent: Person): void {
         this.parents.delete(parent);
         parent.children.delete(this);
+
+        if (parent.partner) {
+            this.parents.delete(parent.partner);
+            parent.partner.children.delete(this);
+        }
     }
 
     public addChild(child: Person): void {
-        this.children.add(child);
-        child.parents.add(this);
+        child.addParent(this);
     }
 
     public removeChild(child: Person): void {
-        this.children.delete(child);
-        child.parents.delete(this);
+        child.removeParent(this);
     }
 
+    /** Merges this and partner's children together. */
     public setPartner(partner: Person): void {
         this.partner = partner;
         partner.partner = this;
+
+        for (const child of this.children) {
+            partner.children.add(child);
+            child.parents.add(partner);
+        }
+
+        for (const child of partner.children) {
+            this.children.add(child);
+            child.parents.add(this);
+        }
     }
 
+    /**
+     * Only breaks the partnership between this and the partner.
+     * This does not remove any children from either person because there is no way
+     * to know how the children should be split between the two parents.
+     */
     public removePartner(partner: Person): void {
         this.partner = null;
         partner.partner = null;

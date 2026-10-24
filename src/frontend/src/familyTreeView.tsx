@@ -1,4 +1,4 @@
-import { FamilyTree, Person } from "./model/familyTree.tsx";
+import { FamilyTree, Person } from "./domain/familyTree.tsx";
 
 import {
     applyNodeChanges,

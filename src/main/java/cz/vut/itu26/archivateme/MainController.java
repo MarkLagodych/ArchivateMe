@@ -1,6 +1,5 @@
 package cz.vut.itu26.archivateme;
 
-import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import org.springframework.http.ResponseEntity;
@@ -9,6 +8,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -19,48 +19,52 @@ public class MainController {
         if (!Files.exists(path)) {
             try {
                 Files.createDirectories(path);
-            } catch (IOException e) {
+            } catch (Exception e) {
                 throw new RuntimeException("Failed to create data directory");
             }
         }
     }
 
-    @GetMapping("/load/{file}")
-    ResponseEntity<String> loadFile(@PathVariable String file) {
-        var path = Paths.get("./db/", file);
+    @GetMapping("/load/{fileName}")
+    ResponseEntity<String> loadFile(
+            @PathVariable String fileName, @RequestParam(required = false) String dir) {
+
+        if (dir == null) dir = "";
+
+        var dirPath = Paths.get("./db", dir);
+        var path = Paths.get(dirPath.toString(), fileName);
 
         if (!Files.exists(path)) {
-            try {
-                Files.createFile(path);
-            } catch (IOException e) {
-                return ResponseEntity.internalServerError()
-                        .body("Failed to create DB directory: " + e.getMessage());
-            }
+            return ResponseEntity.notFound().build();
         }
 
         try {
             var data = new String(Files.readAllBytes(path));
             return ResponseEntity.ok(data);
-        } catch (IOException e) {
-            return ResponseEntity.internalServerError()
-                    .body("Failed to read file: " + e.getMessage());
         } catch (Exception e) {
-            return ResponseEntity.internalServerError().body("Unexpected error: " + e.getMessage());
+            return ResponseEntity.internalServerError()
+                    .body("Failed to load file: " + e.getMessage());
         }
     }
 
-    @PostMapping("/save/{file}")
-    ResponseEntity<String> saveFile(@PathVariable String file, @RequestBody String data) {
-        var path = Paths.get("./db", file);
+    @PostMapping("/save/{fileName}")
+    ResponseEntity<String> saveFile(
+            @PathVariable String fileName,
+            @RequestBody String data,
+            @RequestParam(required = false) String dir) {
+
+        if (dir == null) dir = "";
+
+        var dirPath = Paths.get("./db", dir);
+        var path = Paths.get(dirPath.toString(), fileName);
 
         try {
+            Files.createDirectories(dirPath);
             Files.write(path, data.getBytes());
             return ResponseEntity.ok("File saved successfully");
-        } catch (IOException e) {
+        } catch (Exception e) {
             return ResponseEntity.internalServerError()
                     .body("Failed to save file: " + e.getMessage());
-        } catch (Exception e) {
-            return ResponseEntity.internalServerError().body("Unexpected error: " + e.getMessage());
         }
     }
 }

@@ -46,7 +46,12 @@ function applyTreeNodeChanges(changes: NodeChange[], nodes: Node[], tree: Family
 }
 
 export function FamilyTreeView(
-    props: { tree: FamilyTree; save: () => Promise<void>; load: () => Promise<void> },
+    props: {
+        tree: FamilyTree;
+        onSave: () => Promise<void>;
+        onLoad: () => Promise<void>;
+        onShowDetail: () => void;
+    },
 ) {
     const [nodes, setNodes] = useState(props.tree.allMembers.map(personToNode));
 
@@ -61,8 +66,8 @@ export function FamilyTreeView(
         [],
     );
 
-    const load = useCallback(async () => {
-        await props.load();
+    const onLoad = useCallback(async () => {
+        await props.onLoad();
         setNodes(props.tree.allMembers.map(personToNode));
     }, []);
 
@@ -82,12 +87,18 @@ export function FamilyTreeView(
                 <ControlButton onClick={addNode}>
                     Add Person
                 </ControlButton>
-                <ControlButton onClick={props.save}>
+                <ControlButton onClick={props.onSave}>
                     Save
                 </ControlButton>
-                <ControlButton onClick={load}>
+                <ControlButton onClick={onLoad}>
                     Load
                 </ControlButton>
+                {nodes.length > 0 &&
+                    (
+                        <ControlButton onClick={props.onShowDetail}>
+                            Show Detail
+                        </ControlButton>
+                    )}
             </span>
         </>
     );

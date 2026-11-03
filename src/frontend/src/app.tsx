@@ -1,25 +1,49 @@
-import { FamilyTreeView } from "./familyTreeView.tsx";
 import { FamilyTree } from "./domain/familyTree.ts";
+
+import { FamilyTreeView } from "./familyTreeView.tsx";
+import { FamilyMemberPanel } from "./familyMamberPanel.tsx";
+import { useState } from "react";
 
 const familyTree = new FamilyTree();
 
 async function save() {
-    await familyTree.save().then(() => {
-        console.log("Family tree saved.");
-    });
+    await familyTree.save();
+    console.log("Family tree saved.");
 }
 
 async function load() {
-    await FamilyTree.load().then((loadedTree) => {
-        console.log("Family tree loaded.");
-        Object.assign(familyTree, loadedTree);
-    });
+    const loadedTree = await FamilyTree.load();
+
+    if (loadedTree === null) {
+        alert("No family tree found. Please create a new one.");
+        return;
+    }
+
+    console.log("Family tree loaded.");
+    Object.assign(familyTree, loadedTree);
 }
 
 export function App() {
+    const [showDetail, setShowDetail] = useState(false);
+
     return (
-        <div style={{ width: "100vw", height: "100vh" }}>
-            <FamilyTreeView tree={familyTree} save={save} load={load} />
-        </div>
+        <>
+            <div className="absolute w-dvw h-dvh">
+                <FamilyTreeView
+                    tree={familyTree}
+                    onSave={save}
+                    onLoad={load}
+                    onShowDetail={() => setShowDetail(true)}
+                />
+            </div>
+            {showDetail && (
+                <div className="fixed right-0 w-md h-dvh">
+                    <FamilyMemberPanel
+                        person={familyTree.allMembers[0]}
+                        onClose={() => setShowDetail(false)}
+                    />
+                </div>
+            )}
+        </>
     );
 }

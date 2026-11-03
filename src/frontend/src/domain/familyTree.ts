@@ -153,15 +153,15 @@ export class FamilyTree {
         this.members = {};
     }
 
-    public static async load(): Promise<FamilyTree> {
-        const tree = new FamilyTree();
-
+    public static async load(): Promise<FamilyTree | null> {
         const json = await loadFamilyTreeJson();
 
         // If the file does not exist, return an empty tree
-        if (!json) {
-            return tree;
+        if (json === null) {
+            return null;
         }
+
+        const tree = new FamilyTree();
 
         for (const [id, personJson] of Object.entries(json.members)) {
             tree.members[id] = Person.fromJsonShallow(id, personJson);

@@ -6,9 +6,7 @@ Authors:
 
 Features:
 - family tree
-- family member history
-
-<!-- TODO README, screenshots -->
+- family member photo album
 
 ## Build & run
 

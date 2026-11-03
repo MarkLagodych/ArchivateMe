@@ -26,7 +26,7 @@ public class MainController {
     }
 
     @GetMapping("/load")
-    ResponseEntity<String> loadFile(@PathVariable("path") String pathParam) {
+    ResponseEntity<String> loadFile(@RequestParam("path") String pathParam) {
 
         var path = Paths.get("./db", pathParam);
 

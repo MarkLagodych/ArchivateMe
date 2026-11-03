@@ -18,7 +18,7 @@ import {
     MemberProfilePanel,
     type ProfilePerson,
     type ProfileRelationGroup,
-} from "./MemberProfilePanel.tsx";
+} from "../ai-inspiration/MemberProfilePanel.tsx";
 
 const MEMBER_NODE_WIDTH = 188;
 const MEMBER_NODE_HEIGHT = 56;

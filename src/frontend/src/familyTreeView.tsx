@@ -1,5 +1,7 @@
 import { FamilyTree, Person } from "./domain/familyTree.ts";
 
+import { useCallback, useState } from "react";
+
 import {
     applyNodeChanges,
     Background,
@@ -10,16 +12,25 @@ import {
     ReactFlow,
 } from "@xyflow/react";
 
-import { useCallback, useState } from "react";
-
 import "@xyflow/react/dist/style.css";
 
-function makeInitialNodes(tree: FamilyTree): Node[] {
-    return tree.allMembers.map((person) => ({
+function personToNode(person: Person): Node {
+    return {
         id: person.id,
         data: { label: person.name },
         position: { x: person.x, y: person.y },
-    }));
+    };
+}
+
+function appendNewNode(nodes: Node[], tree: FamilyTree): Node[] {
+    const newPerson = tree.newPerson();
+    newPerson.name = "Name Surname";
+    newPerson.x = (Math.random() - 0.5) * 200;
+    newPerson.y = (Math.random() - 0.5) * 200;
+
+    const newNode = personToNode(newPerson);
+
+    return [...nodes, newNode];
 }
 
 function applyTreeNodeChanges(changes: NodeChange[], nodes: Node[], tree: FamilyTree): Node[] {
@@ -34,38 +45,60 @@ function applyTreeNodeChanges(changes: NodeChange[], nodes: Node[], tree: Family
     return applyNodeChanges(changes, nodes);
 }
 
-export function FamilyTreeView(props: { tree: FamilyTree }) {
-    const [nodes, setNodes] = useState(makeInitialNodes(props.tree));
+export function FamilyTreeView(
+    props: { tree: FamilyTree; save: () => Promise<void>; load: () => Promise<void> },
+) {
+    const [nodes, setNodes] = useState(props.tree.allMembers.map(personToNode));
 
-    const onNodesChange = useCallback((changes: NodeChange[]) => {
-        setNodes((oldNodes) => applyTreeNodeChanges(changes, oldNodes, props.tree));
-    }, []);
+    const onNodesChange = useCallback(
+        (changes: NodeChange[]) =>
+            setNodes((oldNodes) => applyTreeNodeChanges(changes, oldNodes, props.tree)),
+        [],
+    );
 
-    const addNode = useCallback(() => {
-        const newPerson = props.tree.newPerson();
-        const newNode: Node = {
-            id: newPerson.id,
-            data: { label: newPerson.id },
-            position: { x: 0, y: 0 },
-        };
-        setNodes((oldNodes) => [...oldNodes, newNode]);
+    const addNode = useCallback(
+        () => setNodes((oldNodes) => appendNewNode(oldNodes, props.tree)),
+        [],
+    );
+
+    const load = useCallback(async () => {
+        await props.load();
+        setNodes(props.tree.allMembers.map(personToNode));
     }, []);
 
     return (
         <>
-            <button type="button" onClick={addNode}>
-                Add Person
-            </button>
-
             <ReactFlow
                 nodes={nodes}
                 onNodesChange={onNodesChange}
                 fitView
             >
-                <MiniMap />
-                <Controls />
                 <Background />
+                <Controls />
+                <MiniMap />
             </ReactFlow>
+
+            <span className="absolute top-0 left-0 m-4">
+                <ControlButton onClick={addNode}>
+                    Add Person
+                </ControlButton>
+                <ControlButton onClick={props.save}>
+                    Save
+                </ControlButton>
+                <ControlButton onClick={load}>
+                    Load
+                </ControlButton>
+            </span>
         </>
+    );
+}
+
+function ControlButton(props: React.ComponentPropsWithRef<"button">) {
+    return (
+        <button
+            type="button"
+            className="bg-gray-200 hover:bg-gray-300 active:bg-gray-400 px-2 py-1 rounded mx-2"
+            {...props}
+        />
     );
 }

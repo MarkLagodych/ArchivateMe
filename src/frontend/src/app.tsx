@@ -1,3 +1,5 @@
+// Author: Frederik Karl Heck, xheckfr00
+
 import { FamilyTree } from "./domain/familyTree.ts";
 
 import { FamilyTreeView } from "./familyTreeView.tsx";

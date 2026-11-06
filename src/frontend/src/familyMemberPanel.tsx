@@ -1,3 +1,5 @@
+// Mark Lagodych, xlagodm00
+
 import { Person } from "./domain/familyTree.ts";
 
 import { useState } from "react";

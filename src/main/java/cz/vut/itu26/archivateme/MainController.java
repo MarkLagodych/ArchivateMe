@@ -1,3 +1,5 @@
+// Author: Mark Lagodych, xlagodm00
+
 package cz.vut.itu26.archivateme;
 
 import java.nio.file.Files;

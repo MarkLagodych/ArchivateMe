@@ -1,3 +1,5 @@
+// Author: Frederik Karl Heck, xheckfr00
+
 import { FamilyTree, Person } from "./domain/familyTree.ts";
 
 import { useCallback, useState } from "react";

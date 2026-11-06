@@ -1,3 +1,5 @@
+// Author: Mark Lagodych, xlagodm00
+
 import { listFiles, loadBlob, renameFile, saveBlob } from "../api/fileApi.ts";
 
 import { PersonId } from "./familyTree.ts";

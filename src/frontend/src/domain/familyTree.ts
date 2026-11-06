@@ -1,3 +1,5 @@
+// Frederik Karl Heck, xheckfr00
+
 import { loadJson, saveJson } from "../api/fileApi.ts";
 
 /** UUID */

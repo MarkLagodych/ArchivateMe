@@ -1,3 +1,5 @@
+// Author: Mark Lagodych, xlagodm00
+
 /** @returns The response object or null if the server returns 404 Not Found. */
 async function loadFile(path: string): Promise<Response | null> {
     const response = await fetch("/api/load?path=" + encodeURIComponent(path));

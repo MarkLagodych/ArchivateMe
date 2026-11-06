@@ -1,7 +1,7 @@
 import { FamilyTree } from "./domain/familyTree.ts";
 
 import { FamilyTreeView } from "./familyTreeView.tsx";
-import { FamilyMemberPanel } from "./familyMamberPanel.tsx";
+import { FamilyMemberPanel } from "./familyMemberPanel.tsx";
 import { useState } from "react";
 
 const familyTree = new FamilyTree();

@@ -1,4 +1,4 @@
-// Author: Frederik Karl Heck, xheckfr00
+// Author: Mark Lagodych, xlagodm00
 
 import { FamilyTree } from "./domain/familyTree.ts";
 

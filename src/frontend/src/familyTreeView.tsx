@@ -1,6 +1,6 @@
 // Author: Frederik Karl Heck, xheckfr00
 
-import { FamilyTree, Person } from "./domain/familyTree.ts";
+import { FamilyTree, Person } from "./model/familyTree.ts";
 
 import { useCallback, useState } from "react";
 

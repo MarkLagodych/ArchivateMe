@@ -1,6 +1,6 @@
 // Author: Mark Lagodych, xlagodm00
 
-import { FamilyTree } from "./domain/familyTree.ts";
+import { FamilyTree } from "./model/familyTree.ts";
 
 import { FamilyTreeView } from "./familyTreeView.tsx";
 import { FamilyMemberPanel } from "./familyMemberPanel.tsx";

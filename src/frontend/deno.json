@@ -2,5 +2,11 @@
     "fmt": {
         "lineWidth": 100,
         "indentWidth": 4
+    },
+    "lint": {
+        "exclude": [
+            "no-window",
+            "no-window-prefix"
+        ]
     }
 }

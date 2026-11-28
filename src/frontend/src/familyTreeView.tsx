@@ -107,9 +107,10 @@ export function FamilyTreeView(
 }
 
 function ControlButton(props: React.ComponentPropsWithRef<"button">) {
+    props.type ??= "button";
+
     return (
         <button
-            type="button"
             className="bg-gray-200 hover:bg-gray-300 active:bg-gray-400 px-2 py-1 rounded mx-2"
             {...props}
         />

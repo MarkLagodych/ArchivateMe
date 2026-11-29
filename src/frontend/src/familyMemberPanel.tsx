@@ -1,8 +1,10 @@
-// Mark Lagodych, xlagodm00
+// Author: Mark Lagodych, xlagodm00
 
-import { Person } from "./model/familyTree.ts";
+import { Suspense, use, useState } from "react";
 
-import { useState } from "react";
+import { Person, PersonId } from "./model/familyTree.ts";
+
+import { Folder, Gallery, Photo } from "./model/photoGallery.ts";
 
 export function FamilyMemberPanel(props: { person: Person; onClose: () => void }) {
     const [description, setDescription] = useState(props.person.description);
@@ -34,9 +36,17 @@ export function FamilyMemberPanel(props: { person: Person; onClose: () => void }
                 aria-multiline
             />
 
-            <div className="flex-auto">
-                TODO gallery
+            <div className="flex-auto flex">
+                <Suspense fallback={<div className="m-auto">Loading images...</div>}>
+                    <GalleryView personId={props.person.id} />
+                </Suspense>
             </div>
         </div>
     );
+}
+
+function GalleryView(props: { personId: PersonId }) {
+    const gallery = use(Gallery.load(props.personId));
+
+    return <img src="stalker-1.jpeg"></img>;
 }

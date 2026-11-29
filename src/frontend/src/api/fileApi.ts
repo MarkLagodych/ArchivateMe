@@ -27,33 +27,13 @@ async function saveFile(data: Blob | string, path: string): Promise<void> {
     }
 }
 
-/**
- * @returns The list of files in the specified directory,
- * or an empty array if the server returns 404 Not Found.
- */
-export async function listFiles(dir: string): Promise<string[]> {
-    const response = await fetch("/api/list?path=" + encodeURIComponent(dir));
-
-    if (response.status === 404) {
-        return [];
-    }
-
-    if (!response.ok) {
-        throw new Error(`Failed to list files: ${response.status} ${response.statusText}`);
-    }
-
-    return await response.json() as string[];
-}
-
-export async function renameFile(oldPath: string, newPath: string): Promise<void> {
-    const oldParam = encodeURIComponent(oldPath);
-    const newParam = encodeURIComponent(newPath);
-    const response = await fetch(`/api/rename?old=${oldParam}&new=${newParam}`, {
-        method: "POST",
+export async function deleteFile(path: string): Promise<void> {
+    const response = await fetch("/api/delete?path=" + encodeURIComponent(path), {
+        method: "DELETE",
     });
 
     if (!response.ok) {
-        throw new Error(`Failed to rename file: ${response.status} ${response.statusText}`);
+        throw new Error(`Failed to delete file: ${response.status} ${response.statusText}`);
     }
 }
 

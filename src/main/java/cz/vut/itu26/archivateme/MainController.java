@@ -7,6 +7,7 @@ import java.nio.file.Paths;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -65,8 +66,8 @@ public class MainController {
         }
     }
 
-    @GetMapping("/list")
-    ResponseEntity<String> listFiles(@RequestParam("path") String pathParam) {
+    @DeleteMapping("/delete")
+    ResponseEntity<String> deleteFile(@RequestParam("path") String pathParam) {
         var path = Paths.get("./db", pathParam);
 
         if (!Files.exists(path)) {
@@ -74,42 +75,11 @@ public class MainController {
         }
 
         try {
-            var files =
-                    Files.list(path)
-                            .map(p -> p.getFileName().toString())
-                            .map(name -> "\"" + name + "\"")
-                            .toArray(String[]::new);
-
-            return ResponseEntity.ok("[" + String.join(",", files) + "]");
+            Files.delete(path);
+            return ResponseEntity.ok("File deleted successfully");
         } catch (Exception e) {
             return ResponseEntity.internalServerError()
-                    .body("Failed to list files: " + e.getMessage());
-        }
-    }
-
-    @PostMapping("/rename")
-    ResponseEntity<String> renameFile(
-            @RequestParam("old") String oldParam, @RequestParam("new") String newParam) {
-
-        var oldPath = Paths.get("./db", oldParam);
-        var newPath = Paths.get("./db", newParam);
-
-        if (!Files.exists(oldPath)) {
-            return ResponseEntity.notFound().build();
-        }
-
-        try {
-            var parent = newPath.getParent();
-            if (parent != null) {
-                Files.createDirectories(parent);
-            }
-
-            Files.move(oldPath, newPath);
-
-            return ResponseEntity.ok("File renamed successfully");
-        } catch (Exception e) {
-            return ResponseEntity.internalServerError()
-                    .body("Failed to rename file: " + e.getMessage());
+                    .body("Failed to delete file: " + e.getMessage());
         }
     }
 }

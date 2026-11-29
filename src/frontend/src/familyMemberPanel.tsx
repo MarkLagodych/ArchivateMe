@@ -1,8 +1,8 @@
 // Author: Mark Lagodych, xlagodm00
 
-import { Suspense, use, useState } from "react";
+import { Suspense, use, useMemo, useState } from "react";
 
-import { Person, PersonId } from "./model/familyTree.ts";
+import { Person } from "./model/familyTree.ts";
 
 import { Folder, Gallery, Photo } from "./model/photoGallery.ts";
 
@@ -13,6 +13,8 @@ export function FamilyMemberPanel(props: { person: Person; onClose: () => void }
         props.person.description = value;
         setDescription(value);
     };
+
+    const galleryPromise = useMemo(() => Gallery.load(props.person.id), [props.person.id]);
 
     return (
         <div className="w-full h-full flex flex-col p-2 bg-neutral-400/30 backdrop-blur-sm">
@@ -37,16 +39,50 @@ export function FamilyMemberPanel(props: { person: Person; onClose: () => void }
             />
 
             <div className="flex-auto flex">
-                <Suspense fallback={<div className="m-auto">Loading images...</div>}>
-                    <GalleryView personId={props.person.id} />
+                <Suspense
+                    fallback={
+                        <div className="m-auto">
+                            <Spinner />
+                        </div>
+                    }
+                >
+                    <GalleryView galleryPromise={galleryPromise} />
                 </Suspense>
             </div>
         </div>
     );
 }
 
-function GalleryView(props: { personId: PersonId }) {
-    const gallery = use(Gallery.load(props.personId));
+function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
+    const gallery = use(props.galleryPromise);
 
-    return <img src="stalker-1.jpeg"></img>;
+    const currentFolder = gallery.folders[0];
+
+    return (
+        <div className="flex">
+            <div className="flex flex-wrap content-start overflow-y-scroll">
+                {currentFolder.photos.map((photo) => (
+                    <img
+                        key={photo.id}
+                        src={gallery.getPhotoUrl(photo)}
+                        alt={photo.description}
+                        className="w-32 h-32 object-cover m-1 rounded-md"
+                    />
+                ))}
+            </div>
+        </div>
+    );
+}
+
+/** @param speed Turns per second. */
+export function Spinner({ color = "#3b82f6", speed = 1 }) {
+    return (
+        <div
+            className="h-6 w-6 animate-spin rounded-full border-2 border-t-transparent"
+            style={{
+                borderColor: `${color} ${color} ${color} transparent`,
+                animationDuration: `${1 / speed}s`,
+            }}
+        />
+    );
 }

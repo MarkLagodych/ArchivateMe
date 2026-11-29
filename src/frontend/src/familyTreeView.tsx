@@ -16,7 +16,7 @@ import {
 
 import "@xyflow/react/dist/style.css";
 
-import { FamilyTree } from "./model/familyTree.ts";
+import { FamilyTree, Person, PersonId } from "./model/familyTree.ts";
 
 import {
     addPersonToTree,
@@ -38,10 +38,9 @@ import { getFamilyEdgeLayout } from "./familyTreeView/layout.ts";
 import { FamilyNode } from "./familyTreeView/types.ts";
 
 function ControlButton(props: ComponentPropsWithRef<"button">) {
-    props.type ??= "button";
-
     return (
         <button
+            type="button"
             className="mx-1 rounded bg-gray-200 px-2 py-1 hover:bg-gray-300 active:bg-gray-400"
             {...props}
         />
@@ -53,6 +52,7 @@ export function FamilyTreeView(
         tree: FamilyTree;
         onSave: () => Promise<void>;
         onLoad: () => Promise<void>;
+        onSetDetailPerson: (person: Person | null) => void;
         onShowDetail: () => void;
     },
 ) {
@@ -133,6 +133,17 @@ export function FamilyTreeView(
         refreshGraph();
     }, [props.tree, refreshGraph]);
 
+    const onSelectionChange = useCallback((selection: { nodes: FamilyNode[] }) => {
+        if (selection.nodes.length === 1 && selection.nodes[0].type === "person") {
+            const personId = selection.nodes[0].id as PersonId;
+            const selectedPerson = props.tree.members[personId];
+
+            props.onSetDetailPerson(selectedPerson);
+        } else {
+            props.onSetDetailPerson(null);
+        }
+    }, [props.tree, props.onSetDetailPerson]);
+
     const isValidConnection = useCallback(
         (connection: Connection | Edge) => isValidFamilyConnection(connection, props.tree),
         [props.tree],
@@ -157,6 +168,7 @@ export function FamilyTreeView(
                 onNodesChange={onNodesChange}
                 onEdgesChange={onEdgesChange}
                 onConnect={onConnect}
+                onSelectionChange={onSelectionChange}
                 isValidConnection={isValidConnection}
                 nodeTypes={nodeTypes}
                 edgeTypes={edgeTypes}
@@ -172,7 +184,9 @@ export function FamilyTreeView(
                 <ControlButton onClick={props.onSave}>Save</ControlButton>
                 <ControlButton onClick={onLoad}>Load</ControlButton>
                 {hasPeople && (
-                    <ControlButton onClick={props.onShowDetail}>Show Detail</ControlButton>
+                    <ControlButton onClick={props.onShowDetail}>
+                        Show Detail
+                    </ControlButton>
                 )}
             </span>
         </>

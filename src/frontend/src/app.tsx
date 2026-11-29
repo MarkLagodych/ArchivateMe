@@ -1,10 +1,14 @@
 // Author: Mark Lagodych, xlagodm00
 
-import { FamilyTree } from "./model/familyTree.ts";
+import { // @ts-types="react"
+    useCallback,
+    useState,
+} from "react";
+
+import { FamilyTree, Person } from "./model/familyTree.ts";
 
 import { FamilyTreeView } from "./familyTreeView.tsx";
 import { FamilyMemberPanel } from "./familyMemberPanel.tsx";
-import { useState } from "react";
 
 const familyTree = new FamilyTree();
 
@@ -27,6 +31,24 @@ async function load() {
 
 export function App() {
     const [showDetail, setShowDetail] = useState(false);
+    const [detailPerson, setDetailPerson] = useState<Person | null>(null);
+
+    const onSetDetailPerson = useCallback((person: Person | null) => {
+        setDetailPerson(person);
+
+        if (person === null) {
+            setShowDetail(false);
+        }
+    }, []);
+
+    const onShowDetail = useCallback(() => {
+        if (detailPerson === null) {
+            setShowDetail(false);
+            return;
+        }
+
+        setShowDetail(true);
+    }, [detailPerson]);
 
     return (
         <>
@@ -35,13 +57,14 @@ export function App() {
                     tree={familyTree}
                     onSave={save}
                     onLoad={load}
-                    onShowDetail={() => setShowDetail(true)}
+                    onSetDetailPerson={onSetDetailPerson}
+                    onShowDetail={onShowDetail}
                 />
             </div>
-            {showDetail && (
+            {showDetail && detailPerson && (
                 <div className="fixed right-0 w-md h-dvh">
                     <FamilyMemberPanel
-                        person={familyTree.allMembers[0]}
+                        person={detailPerson}
                         onClose={() => setShowDetail(false)}
                     />
                 </div>

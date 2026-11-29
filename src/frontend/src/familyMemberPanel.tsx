@@ -26,12 +26,12 @@ export function FamilyMemberPanel(props: { person: Person; onClose: () => void }
                 <h2 className="text-4xl font-bold">{props.person.name}</h2>
             </span>
 
-            <input
-                type="text"
-                className="bg-white"
+            <textarea
+                className="bg-white resize-y rounded-md p-2 min-h-10"
                 value={description}
                 placeholder="Person description..."
                 onChange={(e) => onSetDescription(e.target.value)}
+                aria-multiline
             />
         </div>
     );

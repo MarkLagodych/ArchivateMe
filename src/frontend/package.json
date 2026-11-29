@@ -7,6 +7,7 @@
         "dev": "vite build --watch",
         "dev-frontend-only": "vite dev",
         "build": "tsc -b && vite build",
+        "build:debug": "tsc -b && NODE_ENV=development vite build --mode development --sourcemap",
         "lint": "oxlint",
         "preview": "vite preview"
     },

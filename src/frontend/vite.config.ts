@@ -6,7 +6,7 @@ import { defineConfig } from "vite";
 export default defineConfig({
     plugins: [react(), tailwindcss()],
     build: {
-        outDir: "../../build/resources/main/public",
-        emptyOutDir: false,
+        outDir: "../../build/generated/frontend/public",
+        emptyOutDir: true,
     },
 });

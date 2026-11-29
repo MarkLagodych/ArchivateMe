@@ -36,9 +36,12 @@ tasks.withType<Test> {
 }
 
 
+val frontendOutputDir = layout.buildDirectory.dir("generated/frontend")
+
 val buildFrontend by tasks.registering(Exec::class) {
     group = "build"
     description = "Builds the frontend using Deno in src/frontend"
+    outputs.dir(frontendOutputDir)
 
     workingDir = file("src/frontend")
 
@@ -47,6 +50,20 @@ val buildFrontend by tasks.registering(Exec::class) {
     } else {
         commandLine("deno", "run", "build")
     }
+}
+
+sourceSets {
+    main {
+        resources.srcDir(frontendOutputDir)
+    }
+}
+
+tasks.processResources {
+    dependsOn(buildFrontend)
+}
+
+tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
+    classpath = files(frontendOutputDir, sourceSets.main.get().runtimeClasspath)
 }
 
 tasks.bootJar {

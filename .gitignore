@@ -54,3 +54,4 @@ out/
 .vscode/
 
 ai-*/
+node_modules/

@@ -11,6 +11,7 @@ export type IsoDate = string;
 interface PersonJson {
     name: string;
     description: string;
+    profilePhoto?: string | null;
     birthDate: IsoDate | null;
     deathDate: IsoDate | null;
     children: PersonId[];
@@ -30,6 +31,7 @@ export class Person {
     public id: PersonId;
     public name: string = "";
     public description: string = "";
+    public profilePhoto: string | null = null;
     public birthDate: Date | null = null;
     public deathDate: Date | null = null;
     public parents: Set<Person> = new Set();
@@ -54,6 +56,7 @@ export class Person {
         const person = new Person(id);
         person.name = json.name;
         person.description = json.description;
+        person.profilePhoto = json.profilePhoto ?? null;
         person.birthDate = parseDate(json.birthDate);
         person.deathDate = parseDate(json.deathDate);
         person.x = json.x;
@@ -70,6 +73,7 @@ export class Person {
         return {
             name: this.name,
             description: this.description,
+            profilePhoto: this.profilePhoto,
             birthDate: formatDate(this.birthDate),
             deathDate: formatDate(this.deathDate),
             children: Array.from(this.children, (child) => child.id),

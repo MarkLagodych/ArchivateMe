@@ -340,6 +340,14 @@ function removePeople(tree: FamilyTree, ids: string[]): void {
     }
 }
 
+function renamePersonInTree(tree: FamilyTree, id: string, name: string): boolean {
+    const person = tree.members[id];
+    if (!person) return false;
+
+    person.name = name;
+    return true;
+}
+
 function preserveNodeSelection(
     graphNodes: FamilyNode[],
     updatedNodes: FamilyNode[],
@@ -739,13 +747,16 @@ export function FamilyTreeView(
     props: {
         tree: FamilyTree;
         onSave: () => Promise<void>;
-        onLoad: () => Promise<void>;
-        onShowDetail: () => void;
+        onChange: () => void;
+        onSelectPerson: (id: string | null) => void;
+        onShowDetail: (id: string) => void;
     },
 ) {
     const [initialGraph] = useState(() => createFamilyGraph(props.tree));
     const [nodes, setNodes] = useState<FamilyNode[]>(initialGraph.nodes);
     const [edges, setEdges] = useState<Edge[]>(initialGraph.edges);
+    const [selectedPersonId, setSelectedPersonId] = useState<string | null>(null);
+    const { tree, onChange, onSelectPerson } = props;
     const nodeTypes = useMemo(
         () => ({ person: PersonNodeComponent, union: UnionNodeComponent }),
         [],
@@ -762,23 +773,26 @@ export function FamilyTreeView(
         parentId: string | null,
         direction: "above" | "below" | "left" | "right",
     ) => {
-        addPersonToTree(props.tree, parentId, direction);
+        addPersonToTree(tree, parentId, direction);
         refreshGraph();
-    }, [props.tree, refreshGraph]);
+        onChange();
+    }, [tree, onChange, refreshGraph]);
 
     const removePerson = useCallback((id: string) => {
-        const person = props.tree.members[id];
+        const person = tree.members[id];
         if (!person) return;
 
-        props.tree.removePerson(person);
+        tree.removePerson(person);
         refreshGraph();
-    }, [props.tree, refreshGraph]);
+        if (selectedPersonId === id) {
+            setSelectedPersonId(null);
+            onSelectPerson(null);
+        }
+        onChange();
+    }, [tree, onChange, onSelectPerson, refreshGraph, selectedPersonId]);
 
     const renamePerson = useCallback((id: string, name: string) => {
-        const person = props.tree.members[id];
-        if (!person) return;
-
-        person.name = name;
+        if (!renamePersonInTree(tree, id, name)) return;
         setNodes((currentNodes) =>
             currentNodes.map((node) =>
                 node.id === id && node.type === "person"
@@ -786,7 +800,8 @@ export function FamilyTreeView(
                     : node
             )
         );
-    }, [props.tree]);
+        onChange();
+    }, [tree, onChange]);
 
     const flowNodes = useMemo(
         () => createInteractiveNodes(nodes, props.tree, addPerson, removePerson, renamePerson),
@@ -799,36 +814,41 @@ export function FamilyTreeView(
     );
 
     const onNodesChange = useCallback((changes: NodeChange[]) => {
-        const result = processNodeChanges(changes, nodes, props.tree);
+        const result = processNodeChanges(changes, nodes, tree);
         if (result.removedPeople) {
             refreshGraph();
+            if (
+                selectedPersonId &&
+                changes.some((change) => change.type === "remove" && change.id === selectedPersonId)
+            ) {
+                setSelectedPersonId(null);
+                onSelectPerson(null);
+            }
+            onChange();
             return;
         }
 
         setNodes(result.nodes);
         if (result.edges) setEdges(result.edges);
-    }, [nodes, props.tree, refreshGraph]);
+        if (changes.some((change) => change.type === "position")) onChange();
+    }, [nodes, tree, onChange, onSelectPerson, refreshGraph, selectedPersonId]);
 
     const onEdgesChange = useCallback((changes: EdgeChange[]) => {
         setEdges((currentEdges) => applyEdgeChanges(changes, currentEdges));
     }, []);
 
     const onConnect = useCallback((connection: Connection) => {
-        if (!isValidFamilyConnection(connection, props.tree)) return;
+        if (!isValidFamilyConnection(connection, tree)) return;
 
-        connectPeople(props.tree, connection);
+        connectPeople(tree, connection);
         refreshGraph();
-    }, [props.tree, refreshGraph]);
+        onChange();
+    }, [tree, onChange, refreshGraph]);
 
     const isValidConnection = useCallback(
-        (connection: Connection | Edge) => isValidFamilyConnection(connection, props.tree),
-        [props.tree],
+        (connection: Connection | Edge) => isValidFamilyConnection(connection, tree),
+        [tree],
     );
-
-    const onLoad = useCallback(async () => {
-        await props.onLoad();
-        refreshGraph();
-    }, [props.onLoad, refreshGraph]);
 
     const addRootPerson = useCallback(
         () => addPerson(null, "below"),
@@ -845,6 +865,18 @@ export function FamilyTreeView(
                 onEdgesChange={onEdgesChange}
                 onConnect={onConnect}
                 isValidConnection={isValidConnection}
+                onNodeClick={(_, node) => {
+                    if (node.type !== "person") return;
+                    setSelectedPersonId(node.id);
+                    props.onSelectPerson(node.id);
+                }}
+                onPaneClick={() => {
+                    setSelectedPersonId(null);
+                    props.onSelectPerson(null);
+                }}
+                onNodeDoubleClick={(_, node) => {
+                    if (node.type === "person") props.onShowDetail(node.id);
+                }}
                 nodeTypes={nodeTypes}
                 edgeTypes={edgeTypes}
                 fitView
@@ -856,10 +888,11 @@ export function FamilyTreeView(
 
             <span className="absolute left-0 top-0 m-4">
                 <ControlButton onClick={addRootPerson}>Add Person</ControlButton>
-                <ControlButton onClick={props.onSave}>Save</ControlButton>
-                <ControlButton onClick={onLoad}>Load</ControlButton>
-                {hasPeople && (
-                    <ControlButton onClick={props.onShowDetail}>Show Detail</ControlButton>
+                <ControlButton onClick={() => void props.onSave()}>Save now</ControlButton>
+                {hasPeople && selectedPersonId && props.tree.members[selectedPersonId] && (
+                    <ControlButton onClick={() => props.onShowDetail(selectedPersonId)}>
+                        Open Profile
+                    </ControlButton>
                 )}
             </span>
         </>

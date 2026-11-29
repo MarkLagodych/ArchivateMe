@@ -64,6 +64,7 @@ export function App() {
             {showDetail && detailPerson && (
                 <div className="fixed right-0 w-md h-dvh">
                     <FamilyMemberPanel
+                        key={detailPerson.id}
                         person={detailPerson}
                         onClose={() => setShowDetail(false)}
                     />

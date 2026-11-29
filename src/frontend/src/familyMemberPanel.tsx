@@ -13,7 +13,7 @@ export function FamilyMemberPanel(props: { person: Person; onClose: () => void }
     };
 
     return (
-        <div className="w-full h-full flex flex-col p-2 bg-blue-100">
+        <div className="w-full h-full flex flex-col p-2 bg-neutral-400/30 backdrop-blur-sm">
             <span className="w-full flex flex-row justify-between items-center">
                 <button
                     type="button"
@@ -27,12 +27,16 @@ export function FamilyMemberPanel(props: { person: Person; onClose: () => void }
             </span>
 
             <textarea
-                className="bg-white resize-y rounded-md p-2 min-h-10"
+                className="resize-y my-2 p-2 min-h-10 rounded-md bg-white"
                 value={description}
                 placeholder="Person description..."
                 onChange={(e) => onSetDescription(e.target.value)}
                 aria-multiline
             />
+
+            <div className="flex-auto">
+                TODO gallery
+            </div>
         </div>
     );
 }

@@ -30,64 +30,66 @@ const deletePhoto = (personId: PersonId, photoName: string): Promise<void> =>
 
 const makePhotoUrl = (personId: PersonId, photoName: string): string => `${personId}/${photoName}`;
 
+const extensions: Record<string, string> = {
+    "image/jpeg": ".jpg",
+    "image/jpg": ".jpg",
+    "image/jxl": ".jxl",
+    "image/png": ".png",
+    "image/x-png": ".png",
+    "image/gif": ".gif",
+    "image/webp": ".webp",
+    "image/avif": ".avif",
+    "image/avif-sequence": ".avif",
+    "image/heic": ".heic",
+    "image/heic-sequence": ".heic",
+    "image/heif": ".heif",
+    "image/heif-sequence": ".heif",
+};
+
+export const supportedImageTypes = Object.keys(extensions);
+
 function getImageExtension(mimeType: string): string {
-    switch (mimeType) {
-        case "image/jpeg":
-        case "image/jpg":
-            return ".jpg";
-        case "image/jxl":
-            return ".jxl";
+    const extension = extensions[mimeType];
 
-        case "image/png":
-        case "image/x-png":
-            return ".png";
-
-        case "image/gif":
-            return ".gif";
-
-        case "image/webp":
-            return ".webp";
-
-        case "image/avif":
-        case "image/avif-sequence":
-            return ".avif";
-
-        case "image/heic":
-        case "image/heic-sequence":
-            return ".heic";
-        case "image/heif":
-        case "image/heif-sequence":
-            return ".heif";
-
-        default:
-            return ".jpg";
+    if (!extension) {
+        throw new Error(`Unsupported image MIME type: ${mimeType}`);
     }
+
+    return extension;
+}
+
+export function isSupportedImageType(mimeType: string): boolean {
+    return mimeType in extensions;
+}
+
+export function isSupportedImageFile(file: File): boolean {
+    return isSupportedImageType(file.type);
 }
 
 export class Photo {
-    public id: string;
-    public description: string;
+    readonly id: string;
+    description: string;
 
-    public constructor(name: string, description: string = "") {
+    constructor(name: string, description: string = "") {
         this.id = name;
         this.description = description;
     }
 }
 
 export class Folder {
-    public name: string;
-    public photos: Photo[];
+    readonly name: string;
+    photos: Photo[];
 
-    public constructor(name: string = "", photos: Photo[] = []) {
+    constructor(name: string = "", photos: Photo[] = []) {
         this.name = name;
         this.photos = photos;
     }
 
-    public static defaultFolder(): Folder {
+    static defaultFolder(): Folder {
         return new Folder("General photos");
     }
 
-    public static fromJson(json: FolderJson): Folder {
+    static fromJson(json: FolderJson): Folder {
         const photos = Object.entries(json.photos).map(([name, description]) =>
             new Photo(name, description)
         );
@@ -95,7 +97,7 @@ export class Folder {
         return new Folder(json.name, photos);
     }
 
-    public toJson(): FolderJson {
+    toJson(): FolderJson {
         return {
             name: this.name,
             photos: Object.fromEntries(
@@ -106,107 +108,67 @@ export class Folder {
 }
 
 export class Gallery {
-    personId: PersonId;
-    nextPhotoId: number;
-    public folders: Folder[];
+    private readonly personId: PersonId;
+    private nextPhotoId: number;
+    folders: Folder[];
 
-    public constructor(personId: PersonId, nextPhotoId: number, folders: Folder[]) {
+    constructor(personId: PersonId, nextPhotoId: number, folders: Folder[]) {
         this.personId = personId;
         this.nextPhotoId = nextPhotoId;
         this.folders = folders;
     }
 
-    public static empty(personId: PersonId): Gallery {
+    static defaultGallery(personId: PersonId): Gallery {
         return new Gallery(personId, 1, [Folder.defaultFolder()]);
     }
 
-    public static fromJson(personId: PersonId, json: GalleryJson): Gallery {
+    static fromJson(personId: PersonId, json: GalleryJson): Gallery {
         const folders = json.folders.map((folderJson) => Folder.fromJson(folderJson));
         return new Gallery(personId, json.nextPhotoId, folders);
     }
 
-    public toJson(): GalleryJson {
+    toJson(): GalleryJson {
         return {
             nextPhotoId: this.nextPhotoId,
             folders: this.folders.map((folder) => folder.toJson()),
         };
     }
 
-    public static async load(personId: PersonId): Promise<Gallery> {
+    static async load(personId: PersonId): Promise<Gallery> {
         const json = await loadGallery(personId);
 
         if (json === null) {
-            return Gallery.empty(personId);
+            return Gallery.defaultGallery(personId);
         }
 
         return Gallery.fromJson(personId, json);
     }
 
-    public save(personId: PersonId): Promise<void> {
+    save(personId: PersonId): Promise<void> {
         const json = this.toJson();
         return saveGallery(personId, json);
     }
 
-    public generateNextPhotoId(): number {
+    private generateNextPhotoId(): number {
         return this.nextPhotoId++;
     }
 
-    /** @returns The new photo and its index */
-    public uploadPhoto(folderIndex: number, photoData: Blob): [Photo, number] {
+    /** Only uploads a photo, it needs to be added to the gallery manually. */
+    async uploadPhoto(photoData: Blob): Promise<Photo> {
         const name = this.generateNextPhotoId() +
             getImageExtension(photoData.type);
-        const photo = new Photo(name);
 
-        savePhoto(this.personId, name, photoData);
+        await savePhoto(this.personId, name, photoData);
 
-        this.folders[folderIndex].photos.push(photo);
-
-        return [photo, this.folders[folderIndex].photos.length - 1];
+        return new Photo(name);
     }
 
-    public async deletePhoto(folderIndex: number, photoIndex: number): Promise<void> {
-        const photo = this.folders[folderIndex].photos[photoIndex];
-
+    /** Only deletes a photo from the storage, it needs to be removed from the gallery manually. */
+    async deletePhoto(photo: Photo): Promise<void> {
         await deletePhoto(this.personId, photo.id);
-
-        this.folders[folderIndex].photos.splice(photoIndex, 1);
     }
 
-    public movePhotoToFolder(
-        folderIndex: number,
-        photoIndex: number,
-        newFolderIndex: number,
-    ): void {
-        const photo = this.folders[folderIndex].photos[photoIndex];
-
-        this.folders[folderIndex].photos.splice(photoIndex, 1);
-        this.folders[newFolderIndex].photos.splice(0, 1, photo);
-    }
-
-    public getPhotoUrl(photo: Photo): string {
+    getPhotoUrl(photo: Photo): string {
         return makePhotoUrl(this.personId, photo.id);
-    }
-
-    public addFolder(): Folder {
-        const newFolder = new Folder();
-        this.folders.push(newFolder);
-        return newFolder;
-    }
-
-    public deleteFolder(folderIndex: number): void {
-        const folder = this.folders[folderIndex];
-
-        if (folder.photos.length > 0) {
-            throw new Error("Cannot delete a folder that contains photos");
-        }
-
-        this.folders.splice(folderIndex, 1);
-    }
-
-    public moveFolder(folderIndex: number, newFolderIndex: number): void {
-        const folder = this.folders[folderIndex];
-
-        this.folders.splice(folderIndex, 1);
-        this.folders.splice(newFolderIndex, 0, folder);
     }
 }

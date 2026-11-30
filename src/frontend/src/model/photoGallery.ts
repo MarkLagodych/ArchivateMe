@@ -65,11 +65,11 @@ function getImageExtension(mimeType: string): string {
 }
 
 export class Photo {
-    name: string;
+    public id: string;
     public description: string;
 
     public constructor(name: string, description: string = "") {
-        this.name = name;
+        this.id = name;
         this.description = description;
     }
 }
@@ -99,7 +99,7 @@ export class Folder {
         return {
             name: this.name,
             photos: Object.fromEntries(
-                this.photos.map((photo) => [photo.name, photo.description]),
+                this.photos.map((photo) => [photo.id, photo.description]),
             ),
         };
     }
@@ -164,19 +164,12 @@ export class Gallery {
         return [photo, this.folders[folderIndex].photos.length - 1];
     }
 
-    public deletePhoto(folderIndex: number, photoIndex: number): void {
+    public async deletePhoto(folderIndex: number, photoIndex: number): Promise<void> {
         const photo = this.folders[folderIndex].photos[photoIndex];
 
-        deletePhoto(this.personId, photo.name);
+        await deletePhoto(this.personId, photo.id);
 
         this.folders[folderIndex].photos.splice(photoIndex, 1);
-    }
-
-    public movePhoto(folderIndex: number, photoIndex: number, newPhotoIndex: number): void {
-        const photo = this.folders[folderIndex].photos[photoIndex];
-
-        this.folders[folderIndex].photos.splice(photoIndex, 1);
-        this.folders[folderIndex].photos.splice(newPhotoIndex, 0, photo);
     }
 
     public movePhotoToFolder(
@@ -187,18 +180,17 @@ export class Gallery {
         const photo = this.folders[folderIndex].photos[photoIndex];
 
         this.folders[folderIndex].photos.splice(photoIndex, 1);
-        this.folders[newFolderIndex].photos.push(photo);
+        this.folders[newFolderIndex].photos.splice(0, 1, photo);
     }
 
     public getPhotoUrl(photo: Photo): string {
-        return makePhotoUrl(this.personId, photo.name);
+        return makePhotoUrl(this.personId, photo.id);
     }
 
-    /** @returns The new folder and its index */
-    public addFolder(): [Folder, number] {
+    public addFolder(): Folder {
         const newFolder = new Folder();
         this.folders.push(newFolder);
-        return [newFolder, this.folders.length - 1];
+        return newFolder;
     }
 
     public deleteFolder(folderIndex: number): void {

@@ -2,11 +2,13 @@
 
 import { Suspense, use, useMemo, useState } from "react";
 
-import { DragDropProvider } from "@dnd-kit/react";
+import { DragDropProvider, DragEndEvent } from "@dnd-kit/react";
 import { useSortable } from "@dnd-kit/react/sortable";
+import { move } from "@dnd-kit/helpers";
+
+import { Spinner } from "./spinner.tsx";
 
 import { Person } from "./model/familyTree.ts";
-
 import { Folder, Gallery, Photo } from "./model/photoGallery.ts";
 
 export function FamilyMemberPanel(props: { person: Person; onClose: () => void }) {
@@ -59,31 +61,40 @@ export function FamilyMemberPanel(props: { person: Person; onClose: () => void }
 function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
     const gallery = use(props.galleryPromise);
 
+    // TODO add folder view
     const currentFolder = gallery.folders[0];
 
+    const [photos, setPhotos] = useState(currentFolder.photos);
+
+    function onDragEnd(event: DragEndEvent) {
+        setPhotos((oldPhotos) => move(oldPhotos, event));
+    }
+
     return (
-        <div className="flex flex-wrap content-start overflow-y-scroll">
-            {currentFolder.photos.map((photo) => (
-                <img
-                    key={photo.name}
-                    src={gallery.getPhotoUrl(photo)}
-                    alt={photo.description}
-                    className="w-32 h-32 object-cover m-1 rounded-md"
-                />
-            ))}
-        </div>
+        <DragDropProvider onDragEnd={onDragEnd}>
+            <div className="flex flex-wrap content-start overflow-y-scroll">
+                {photos.map((photo, index) => (
+                    <GalleryPhoto key={photo.id} gallery={gallery} photo={photo} index={index} />
+                ))}
+            </div>
+        </DragDropProvider>
     );
 }
 
-/** @param speed Turns per second. */
-export function Spinner({ color = "#3b82f6", speed = 1 }) {
+function GalleryPhoto(props: { gallery: Gallery; photo: Photo; index: number }) {
+    const [element, setElement] = useState<HTMLElement | null>(null);
+    const { isDragging } = useSortable({ id: props.photo.id, index: props.index, element });
+
+    const shadowClass = isDragging ? "shadow-2xl" : "";
+
     return (
-        <div
-            className="h-6 w-6 animate-spin rounded-full border-2 border-t-transparent"
-            style={{
-                borderColor: `${color} ${color} ${color} transparent`,
-                animationDuration: `${1 / speed}s`,
-            }}
-        />
+        <div ref={setElement}>
+            <img
+                key={props.photo.id}
+                src={props.gallery.getPhotoUrl(props.photo)}
+                alt={props.photo.description}
+                className={`w-32 h-32 object-cover m-1 rounded-md ${shadowClass}`}
+            />
+        </div>
     );
 }

@@ -7,7 +7,7 @@ import { PersonId } from "./familyTree.ts";
 type FolderJson = {
     name: string;
 
-    /** Photo ID (numeric) -> Photo description */
+    /** Photo file name (ID + extension) -> Photo description */
     photos: Record<string, string>;
 };
 
@@ -22,20 +22,54 @@ const loadGallery = (personId: PersonId): Promise<GalleryJson | null> =>
 const saveGallery = (personId: PersonId, data: GalleryJson): Promise<void> =>
     saveJson(data, `${personId}/gallery.json`);
 
-const savePhoto = (personId: PersonId, photoId: number, data: Blob): Promise<void> =>
-    saveBlob(data, `${personId}/${photoId}.jpg`);
+const savePhoto = (personId: PersonId, photoName: string, data: Blob): Promise<void> =>
+    saveBlob(data, `${personId}/${photoName}`);
 
-const deletePhoto = (personId: PersonId, photoId: number): Promise<void> =>
-    deleteFile(`${personId}/${photoId}.jpg`);
+const deletePhoto = (personId: PersonId, photoName: string): Promise<void> =>
+    deleteFile(`${personId}/${photoName}`);
 
-const makePhotoUrl = (personId: PersonId, photoId: number): string => `${personId}/${photoId}.jpg`;
+const makePhotoUrl = (personId: PersonId, photoName: string): string => `${personId}/${photoName}`;
+
+function getImageExtension(mimeType: string): string {
+    switch (mimeType) {
+        case "image/jpeg":
+        case "image/jpg":
+            return ".jpg";
+        case "image/jxl":
+            return ".jxl";
+
+        case "image/png":
+        case "image/x-png":
+            return ".png";
+
+        case "image/gif":
+            return ".gif";
+
+        case "image/webp":
+            return ".webp";
+
+        case "image/avif":
+        case "image/avif-sequence":
+            return ".avif";
+
+        case "image/heic":
+        case "image/heic-sequence":
+            return ".heic";
+        case "image/heif":
+        case "image/heif-sequence":
+            return ".heif";
+
+        default:
+            return ".jpg";
+    }
+}
 
 export class Photo {
-    id: number;
+    name: string;
     public description: string;
 
-    public constructor(id: number, description: string = "") {
-        this.id = id;
+    public constructor(name: string, description: string = "") {
+        this.name = name;
         this.description = description;
     }
 }
@@ -54,8 +88,8 @@ export class Folder {
     }
 
     public static fromJson(json: FolderJson): Folder {
-        const photos = Object.entries(json.photos).map(([id, description]) =>
-            new Photo(parseInt(id), description)
+        const photos = Object.entries(json.photos).map(([name, description]) =>
+            new Photo(name, description)
         );
 
         return new Folder(json.name, photos);
@@ -65,7 +99,7 @@ export class Folder {
         return {
             name: this.name,
             photos: Object.fromEntries(
-                this.photos.map((photo) => [photo.id.toString(), photo.description]),
+                this.photos.map((photo) => [photo.name, photo.description]),
             ),
         };
     }
@@ -119,10 +153,11 @@ export class Gallery {
 
     /** @returns The new photo and its index */
     public uploadPhoto(folderIndex: number, photoData: Blob): [Photo, number] {
-        const photoId = this.generateNextPhotoId();
-        const photo = new Photo(photoId);
+        const name = this.generateNextPhotoId() +
+            getImageExtension(photoData.type);
+        const photo = new Photo(name);
 
-        savePhoto(this.personId, photoId, photoData);
+        savePhoto(this.personId, name, photoData);
 
         this.folders[folderIndex].photos.push(photo);
 
@@ -132,7 +167,7 @@ export class Gallery {
     public deletePhoto(folderIndex: number, photoIndex: number): void {
         const photo = this.folders[folderIndex].photos[photoIndex];
 
-        deletePhoto(this.personId, photo.id);
+        deletePhoto(this.personId, photo.name);
 
         this.folders[folderIndex].photos.splice(photoIndex, 1);
     }
@@ -156,7 +191,7 @@ export class Gallery {
     }
 
     public getPhotoUrl(photo: Photo): string {
-        return makePhotoUrl(this.personId, photo.id);
+        return makePhotoUrl(this.personId, photo.name);
     }
 
     /** @returns The new folder and its index */

@@ -2,6 +2,9 @@
 
 import { Suspense, use, useMemo, useState } from "react";
 
+import { DragDropProvider } from "@dnd-kit/react";
+import { useSortable } from "@dnd-kit/react/sortable";
+
 import { Person } from "./model/familyTree.ts";
 
 import { Folder, Gallery, Photo } from "./model/photoGallery.ts";
@@ -14,7 +17,7 @@ export function FamilyMemberPanel(props: { person: Person; onClose: () => void }
         setDescription(value);
     };
 
-    const galleryPromise = useMemo(() => Gallery.load(props.person.id), [props.person.id]);
+    const galleryPromise = useMemo(() => Gallery.load(props.person.id), [props.person]);
 
     return (
         <div className="w-full h-full flex flex-col p-2 bg-neutral-400/30 backdrop-blur-sm">
@@ -59,17 +62,15 @@ function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
     const currentFolder = gallery.folders[0];
 
     return (
-        <div className="flex">
-            <div className="flex flex-wrap content-start overflow-y-scroll">
-                {currentFolder.photos.map((photo) => (
-                    <img
-                        key={photo.id}
-                        src={gallery.getPhotoUrl(photo)}
-                        alt={photo.description}
-                        className="w-32 h-32 object-cover m-1 rounded-md"
-                    />
-                ))}
-            </div>
+        <div className="flex flex-wrap content-start overflow-y-scroll">
+            {currentFolder.photos.map((photo) => (
+                <img
+                    key={photo.name}
+                    src={gallery.getPhotoUrl(photo)}
+                    alt={photo.description}
+                    className="w-32 h-32 object-cover m-1 rounded-md"
+                />
+            ))}
         </div>
     );
 }

@@ -27,22 +27,22 @@ const loadFamilyTreeJson = () => loadJson<FamilyTreeJson>("familyTree.json");
 const saveFamilyTreeJson = (data: FamilyTreeJson) => saveJson(data, "familyTree.json");
 
 export class Person {
-    public id: PersonId;
-    public name: string = "";
-    public description: string = "";
-    public birthDate: Date | null = null;
-    public deathDate: Date | null = null;
-    public parents: Set<Person> = new Set();
-    public children: Set<Person> = new Set();
-    public partner: Person | null = null;
-    public x: number = 0;
-    public y: number = 0;
+    id: PersonId;
+    name: string = "";
+    description: string = "";
+    birthDate: Date | null = null;
+    deathDate: Date | null = null;
+    parents: Set<Person> = new Set();
+    children: Set<Person> = new Set();
+    partner: Person | null = null;
+    x: number = 0;
+    y: number = 0;
 
     /**
      * Creates an empty Person.
      * @param id If not given, a new UUID will be generated.
      */
-    public constructor(id?: PersonId) {
+    constructor(id?: PersonId) {
         this.id = id ?? crypto.randomUUID();
     }
 
@@ -79,7 +79,7 @@ export class Person {
         };
     }
 
-    public addParent(parent: Person): void {
+    addParent(parent: Person): void {
         this.parents.add(parent);
         parent.children.add(this);
 
@@ -89,7 +89,7 @@ export class Person {
         }
     }
 
-    public removeParent(parent: Person): void {
+    removeParent(parent: Person): void {
         this.parents.delete(parent);
         parent.children.delete(this);
 
@@ -99,16 +99,16 @@ export class Person {
         }
     }
 
-    public addChild(child: Person): void {
+    addChild(child: Person): void {
         child.addParent(this);
     }
 
-    public removeChild(child: Person): void {
+    removeChild(child: Person): void {
         child.removeParent(this);
     }
 
     /** Merges this and partner's children together. */
-    public setPartner(partner: Person): void {
+    setPartner(partner: Person): void {
         this.partner = partner;
         partner.partner = this;
 
@@ -128,12 +128,12 @@ export class Person {
      * This does not remove any children from either person because there is no way
      * to know how the children should be split between the two parents.
      */
-    public removePartner(partner: Person): void {
+    removePartner(partner: Person): void {
         this.partner = null;
         partner.partner = null;
     }
 
-    public removeAll(): void {
+    removeAll(): void {
         for (const parent of this.parents) {
             this.removeParent(parent);
         }
@@ -149,13 +149,13 @@ export class Person {
 }
 
 export class FamilyTree {
-    public members: Record<PersonId, Person>;
+    members: Record<PersonId, Person>;
 
-    public constructor() {
+    constructor() {
         this.members = {};
     }
 
-    public static async load(): Promise<FamilyTree | null> {
+    static async load(): Promise<FamilyTree | null> {
         const json = await loadFamilyTreeJson();
 
         // If the file does not exist, return an empty tree
@@ -184,7 +184,7 @@ export class FamilyTree {
         return tree;
     }
 
-    public async save(): Promise<void> {
+    async save(): Promise<void> {
         const json: FamilyTreeJson = {
             members: {},
         };
@@ -196,13 +196,13 @@ export class FamilyTree {
         await saveFamilyTreeJson(json);
     }
 
-    public newPerson(): Person {
+    newPerson(): Person {
         const person = new Person();
         this.members[person.id] = person;
         return person;
     }
 
-    public removePerson(person: Person): void {
+    removePerson(person: Person): void {
         person.removeAll();
         delete this.members[person.id];
     }

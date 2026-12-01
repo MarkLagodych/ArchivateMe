@@ -1,7 +1,11 @@
 // Author: Mark Lagodych, xlagodm00
 
 import { Suspense, useMemo, useState } from "react";
+
 import { ErrorBoundary } from "react-error-boundary";
+
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faXmark } from "@fortawesome/free-solid-svg-icons";
 
 import { Spinner } from "./spinner.tsx";
 
@@ -25,10 +29,10 @@ export function FamilyMemberPanel(props: { person: Person; onClose: () => void }
             <span className="w-full flex flex-row justify-between items-center">
                 <button
                     type="button"
-                    className="m-1 p-1 w-8 h-8 bg-white hover:bg-gray-200 active:bg-gray-400 rounded-full"
+                    className="m-1 p-1 w-8 h-8 rounded-full bg-white hover:bg-gray-300 active:bg-gray-400"
                     onClick={props.onClose}
                 >
-                    ❌
+                    <FontAwesomeIcon icon={faXmark} />
                 </button>
 
                 <h2 className="text-4xl font-bold">{props.person.name}</h2>

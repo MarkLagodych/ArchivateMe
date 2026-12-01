@@ -3,6 +3,7 @@
   "specifiers": {
     "npm:@dnd-kit/helpers@~0.5.3": "0.5.3",
     "npm:@dnd-kit/react@~0.5.3": "0.5.3_react@19.3.0_react-dom@19.3.0",
+    "npm:@fortawesome/free-regular-svg-icons@^7.3.1": "7.3.1",
     "npm:@fortawesome/free-solid-svg-icons@^7.3.1": "7.3.1",
     "npm:@fortawesome/react-fontawesome@^3.5.0": "3.5.0_@fortawesome+fontawesome-svg-core@7.3.1_react@19.3.0",
     "npm:@tailwindcss/vite@^4.3.3": "4.3.3_vite@8.3.0",
@@ -108,6 +109,12 @@
     },
     "@fortawesome/fontawesome-svg-core@7.3.1": {
       "integrity": "sha512-BoxVN3PKnMbgStHhjoaky/oWdxHomDqmBVA24IA3KEmssFGeI7u9YT/BJceOjIum/t6TpPa/vcMKaVYQeIQ/3Q==",
+      "dependencies": [
+        "@fortawesome/fontawesome-common-types"
+      ]
+    },
+    "@fortawesome/free-regular-svg-icons@7.3.1": {
+      "integrity": "sha512-q1EsmL7Q8DDnkRBUjSvrxbq7c9oVwwVjCn/xa5apKmdp65YSgzUg2y0Ltnd5aDbT6GdAQQdXql5Ha90ArqIReQ==",
       "dependencies": [
         "@fortawesome/fontawesome-common-types"
       ]
@@ -2080,6 +2087,7 @@
       "dependencies": [
         "npm:@dnd-kit/helpers@~0.5.3",
         "npm:@dnd-kit/react@~0.5.3",
+        "npm:@fortawesome/free-regular-svg-icons@^7.3.1",
         "npm:@fortawesome/free-solid-svg-icons@^7.3.1",
         "npm:@fortawesome/react-fontawesome@^3.5.0",
         "npm:@tailwindcss/vite@^4.3.3",

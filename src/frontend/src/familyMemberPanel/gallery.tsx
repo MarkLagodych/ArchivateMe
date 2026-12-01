@@ -1,8 +1,13 @@
-import { use, useState } from "react";
+import { use, useRef, useState } from "react";
 
 import { DragDropProvider, DragEndEvent } from "@dnd-kit/react";
 import { useSortable } from "@dnd-kit/react/sortable";
 import { move } from "@dnd-kit/helpers";
+
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faEllipsisVertical, faTrashCan } from "@fortawesome/free-solid-svg-icons";
+
+import { ContextMenu } from "radix-ui";
 
 import { Spinner } from "../spinner.tsx";
 
@@ -25,6 +30,15 @@ async function uploadPhoto(gallery: Gallery, file: File): Promise<Photo | null> 
         alert("Failed to upload photo");
         console.error("Failed to upload photo:", error);
         return null;
+    }
+}
+
+async function deletePhoto(gallery: Gallery, photo: Photo): Promise<void> {
+    try {
+        await gallery.deletePhoto(photo);
+    } catch (error) {
+        alert("Failed to delete photo");
+        console.error("Failed to delete photo:", error);
     }
 }
 
@@ -108,6 +122,14 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
         await handleFiles(gallery, photos, files, setLoadingPhotoCount, updatePhotos);
     }
 
+    async function onDelete(index: number) {
+        await deletePhoto(gallery, photos[index]);
+
+        const newPhotos = [...photos];
+        newPhotos.splice(index, 1);
+        await updatePhotos(newPhotos);
+    }
+
     const draggingBorderClass = isDragging ? "border-4 border-blue-500 border-dashed" : "";
 
     return (
@@ -121,7 +143,13 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
                 {Array.from({ length: loadingPhotoCount }).map((_, i) => <LoadingPhoto key={i} />)}
 
                 {photos.map((photo, index) => (
-                    <GalleryPhoto key={photo.id} gallery={gallery} photo={photo} index={index} />
+                    <GalleryPhoto
+                        key={photo.id}
+                        gallery={gallery}
+                        photo={photo}
+                        index={index}
+                        onDelete={() => onDelete(index)}
+                    />
                 ))}
             </div>
         </DragDropProvider>
@@ -136,22 +164,72 @@ function LoadingPhoto() {
     );
 }
 
-function GalleryPhoto(props: { gallery: Gallery; photo: Photo; index: number }) {
+function GalleryPhoto(
+    props: {
+        gallery: Gallery;
+        photo: Photo;
+        index: number;
+        onDelete: () => Promise<void>;
+    },
+) {
     const [element, setElement] = useState<HTMLElement | null>(null);
     const { isDragging } = useSortable({ id: props.photo.id, index: props.index, element });
 
     const shadowClass = isDragging ? "shadow-2xl shadow-slate-900" : "";
 
+    const triggerRef = useRef<HTMLElement | null>(null);
+
+    function openMenu(e: React.MouseEvent<HTMLButtonElement>) {
+        e.stopPropagation();
+
+        if (!triggerRef.current) {
+            return;
+        }
+
+        triggerRef.current.dispatchEvent(
+            new MouseEvent("contextmenu", {
+                bubbles: true,
+                cancelable: true,
+                clientX: e.clientX,
+                clientY: e.clientY,
+            }),
+        );
+    }
+
     // TODO add image preview
     return (
-        <div ref={setElement}>
-            <img
-                key={props.photo.id}
-                src={props.gallery.getPhotoUrl(props.photo)}
-                alt={props.photo.description}
-                draggable={false}
-                className={`w-32 h-32 object-cover m-1 rounded-md cursor-pointer ${shadowClass}`}
-            />
+        <div ref={setElement} className="relative">
+            <ContextMenu.Root>
+                <ContextMenu.Trigger ref={triggerRef}>
+                    <img
+                        key={props.photo.id}
+                        src={props.gallery.getPhotoUrl(props.photo)}
+                        alt={props.photo.description}
+                        draggable={false}
+                        className={`w-32 h-32 object-cover m-1 rounded-md cursor-pointer ${shadowClass}`}
+                    />
+
+                    <button
+                        type="button"
+                        onClick={openMenu}
+                        className="absolute top-1 right-1 w-6 h-6 rounded-full hover:bg-gray-200 active:bg-gray-300"
+                    >
+                        <FontAwesomeIcon icon={faEllipsisVertical} />
+                    </button>
+                </ContextMenu.Trigger>
+
+                <ContextMenu.Portal>
+                    <ContextMenu.Content className="bg-white border border-gray-300 rounded-md shadow-lg">
+                        <ContextMenu.Item
+                            onSelect={props.onDelete}
+                            className="p-2 text-red-500 rounded-md hover:bg-gray-200 active:bg-gray-300"
+                        >
+                            <FontAwesomeIcon icon={faTrashCan} />
+                            Delete
+                        </ContextMenu.Item>
+                    </ContextMenu.Content>
+                </ContextMenu.Portal>
+            </ContextMenu.Root>
         </div>
     );
 }

@@ -4,28 +4,52 @@ import { DragDropProvider, DragEndEvent } from "@dnd-kit/react";
 import { useSortable } from "@dnd-kit/react/sortable";
 import { move } from "@dnd-kit/helpers";
 
+import { Spinner } from "../spinner.tsx";
+
 import { Folder, Gallery, isSupportedImageFile, Photo } from "../model/photoGallery.ts";
 
-type PhotoUpdater = (oldPhotos: Photo[]) => Photo[];
-type AsyncUpdatePhotos = (updater: PhotoUpdater) => Promise<void>;
+async function saveGallery(gallery: Gallery) {
+    try {
+        // TODO add autosave status
+        await gallery.save();
+    } catch (error) {
+        alert("Failed to save gallery");
+        console.error("Failed to save gallery:", error);
+    }
+}
 
-async function onExternalDrop(files: File[], gallery: Gallery, updatePhotos: AsyncUpdatePhotos) {
+async function uploadPhoto(gallery: Gallery, file: File): Promise<Photo | null> {
+    try {
+        return await gallery.uploadPhoto(file);
+    } catch (error) {
+        alert("Failed to upload photo");
+        console.error("Failed to upload photo:", error);
+        return null;
+    }
+}
+
+async function handleFiles(
+    gallery: Gallery,
+    photos: Photo[],
+    files: File[],
+    setLoadingPhotoCount: React.Dispatch<React.SetStateAction<number>>,
+    updatePhotos: (photos: Photo[]) => Promise<void>,
+) {
     const imageFiles = files.filter(isSupportedImageFile);
 
-    await Promise.all(
-        imageFiles.map(async (file) => {
-            let newPhoto: Photo;
-            try {
-                newPhoto = await gallery.uploadPhoto(file);
-            } catch (error) {
-                alert("Failed to upload photo");
-                console.log("Failed to upload photo:", error);
-                return;
-            }
+    setLoadingPhotoCount(imageFiles.length);
 
-            await updatePhotos((oldPhotos) => [...oldPhotos, newPhoto]);
+    const results = await Promise.all(
+        imageFiles.map(async (file) => {
+            const result = await uploadPhoto(gallery, file);
+            setLoadingPhotoCount((prev) => prev - 1);
+            return result;
         }),
     );
+
+    const addedPhotos = results.filter((r) => r !== null);
+
+    await updatePhotos([...addedPhotos, ...photos]);
 }
 
 export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
@@ -36,26 +60,20 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
 
     const [photos, setPhotos] = useState(currentFolder.photos);
 
-    async function updatePhotos(updater: PhotoUpdater): Promise<void> {
-        setPhotos((oldPhotos) => {
-            const newPhotos = updater(oldPhotos);
-            currentFolder.photos = newPhotos;
-            return newPhotos;
-        });
+    const [loadingPhotoCount, setLoadingPhotoCount] = useState(0);
 
-        try {
-            // TODO add autosave status
-            await gallery.save();
-        } catch (error) {
-            alert("Failed to save gallery");
-            console.error("Failed to save gallery:", error);
-        }
+    async function updatePhotos(photos: Photo[]): Promise<void> {
+        currentFolder.photos = photos;
+
+        setPhotos(photos);
+
+        await saveGallery(gallery);
     }
 
     const [isDragging, setIsDragging] = useState(false);
 
     async function onImageDragEnd(event: DragEndEvent): Promise<void> {
-        await updatePhotos((oldPhotos) => move(oldPhotos, event));
+        await updatePhotos(move(photos, event));
     }
 
     function onFileDragOver(e: React.DragEvent) {
@@ -80,8 +98,14 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
 
         e.preventDefault();
         setIsDragging(false);
-        await onExternalDrop(Array.from(e.dataTransfer.files), gallery, updatePhotos);
-        // add loading skeletons
+
+        if (loadingPhotoCount > 0) {
+            alert("Please wait for the current uploads to complete before adding more files");
+            return;
+        }
+
+        const files = Array.from(e.dataTransfer.files);
+        await handleFiles(gallery, photos, files, setLoadingPhotoCount, updatePhotos);
     }
 
     const draggingBorderClass = isDragging ? "border-4 border-blue-500 border-dashed" : "";
@@ -94,11 +118,21 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
                 onDrop={onFileDrop}
                 className={`min-h-0 flex flex-wrap content-start overflow-y-scroll ${draggingBorderClass}`}
             >
+                {Array.from({ length: loadingPhotoCount }).map((_, i) => <LoadingPhoto key={i} />)}
+
                 {photos.map((photo, index) => (
                     <GalleryPhoto key={photo.id} gallery={gallery} photo={photo} index={index} />
                 ))}
             </div>
         </DragDropProvider>
+    );
+}
+
+function LoadingPhoto() {
+    return (
+        <div className="w-32 h-32 flex items-center justify-center bg-gray-200 rounded-md m-1">
+            <Spinner />
+        </div>
     );
 }
 
@@ -108,6 +142,7 @@ function GalleryPhoto(props: { gallery: Gallery; photo: Photo; index: number }) 
 
     const shadowClass = isDragging ? "shadow-2xl shadow-slate-900" : "";
 
+    // TODO add image preview
     return (
         <div ref={setElement}>
             <img
@@ -115,7 +150,7 @@ function GalleryPhoto(props: { gallery: Gallery; photo: Photo; index: number }) 
                 src={props.gallery.getPhotoUrl(props.photo)}
                 alt={props.photo.description}
                 draggable={false}
-                className={`w-32 h-32 object-cover m-1 rounded-md ${shadowClass}`}
+                className={`w-32 h-32 object-cover m-1 rounded-md cursor-pointer ${shadowClass}`}
             />
         </div>
     );

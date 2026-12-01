@@ -1,9 +1,6 @@
 // Author: Mark Lagodych, xlagodm00
 
-import { // @ts-types="react"
-    useCallback,
-    useState,
-} from "react";
+import { useCallback, useState } from "react";
 
 import { FamilyTree, Person } from "./model/familyTree.ts";
 
@@ -12,12 +9,12 @@ import { FamilyMemberPanel } from "./familyMemberPanel.tsx";
 
 const familyTree = new FamilyTree();
 
-async function save() {
-    await familyTree.save();
-    console.log("Family tree saved.");
-}
+// TODO remove family tree loading logic from App, move to FamiylTreeView
 
-async function load() {
+// TODO add autosave indicator; how to display save errors?
+
+// TODO load the family tree on startup
+async function loadFamilyTree(): Promise<void> {
     const loadedTree = await FamilyTree.load();
 
     if (loadedTree === null) {
@@ -27,6 +24,12 @@ async function load() {
 
     console.log("Family tree loaded.");
     Object.assign(familyTree, loadedTree);
+}
+
+// TODO implement autosave for the family tree
+async function saveFamilyTree(): Promise<void> {
+    await familyTree.save();
+    console.log("Family tree saved.");
 }
 
 export function App() {
@@ -55,8 +58,8 @@ export function App() {
             <div className="absolute w-dvw h-dvh">
                 <FamilyTreeView
                     tree={familyTree}
-                    onSave={save}
-                    onLoad={load}
+                    onSave={saveFamilyTree}
+                    onLoad={loadFamilyTree}
                     onSetDetailPerson={onSetDetailPerson}
                     onShowDetail={onShowDetail}
                 />

@@ -6,9 +6,10 @@ import { move } from "@dnd-kit/helpers";
 
 import { Folder, Gallery, isSupportedImageFile, Photo } from "../model/photoGallery.ts";
 
-type PhotoSetter = (updater: (oldPhotos: Photo[]) => Photo[]) => void;
+type PhotoUpdater = (oldPhotos: Photo[]) => Photo[];
+type AsyncUpdatePhotos = (updater: PhotoUpdater) => Promise<void>;
 
-async function onExternalDrop(files: File[], gallery: Gallery, setPhotos: PhotoSetter) {
+async function onExternalDrop(files: File[], gallery: Gallery, updatePhotos: AsyncUpdatePhotos) {
     const imageFiles = files.filter(isSupportedImageFile);
 
     await Promise.all(
@@ -17,11 +18,12 @@ async function onExternalDrop(files: File[], gallery: Gallery, setPhotos: PhotoS
             try {
                 newPhoto = await gallery.uploadPhoto(file);
             } catch (error) {
-                alert(`Failed to upload photo: ${error}`);
+                alert("Failed to upload photo");
+                console.log("Failed to upload photo:", error);
                 return;
             }
 
-            setPhotos((oldPhotos) => [...oldPhotos, newPhoto]);
+            await updatePhotos((oldPhotos) => [...oldPhotos, newPhoto]);
         }),
     );
 }
@@ -34,10 +36,26 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
 
     const [photos, setPhotos] = useState(currentFolder.photos);
 
+    async function updatePhotos(updater: PhotoUpdater): Promise<void> {
+        setPhotos((oldPhotos) => {
+            const newPhotos = updater(oldPhotos);
+            currentFolder.photos = newPhotos;
+            return newPhotos;
+        });
+
+        try {
+            // TODO add autosave status
+            await gallery.save();
+        } catch (error) {
+            alert("Failed to save gallery");
+            console.error("Failed to save gallery:", error);
+        }
+    }
+
     const [isDragging, setIsDragging] = useState(false);
 
-    function onImageDragEnd(event: DragEndEvent) {
-        setPhotos((oldPhotos) => move(oldPhotos, event));
+    async function onImageDragEnd(event: DragEndEvent): Promise<void> {
+        await updatePhotos((oldPhotos) => move(oldPhotos, event));
     }
 
     function onFileDragOver(e: React.DragEvent) {
@@ -55,14 +73,15 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
         }
     }
 
-    function onFileDrop(e: React.DragEvent) {
+    async function onFileDrop(e: React.DragEvent): Promise<void> {
         if (!e.dataTransfer.types.includes("Files")) {
             return;
         }
 
         e.preventDefault();
         setIsDragging(false);
-        onExternalDrop(Array.from(e.dataTransfer.files), gallery, setPhotos);
+        await onExternalDrop(Array.from(e.dataTransfer.files), gallery, updatePhotos);
+        // add loading skeletons
     }
 
     const draggingBorderClass = isDragging ? "border-4 border-blue-500 border-dashed" : "";

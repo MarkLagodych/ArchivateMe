@@ -16,7 +16,8 @@
         "@dnd-kit/react": "^0.5.3",
         "@xyflow/react": "^12.12.0",
         "react": "^19.2.8",
-        "react-dom": "^19.2.8"
+        "react-dom": "^19.2.8",
+        "react-error-boundary": "^6.1.6"
     },
     "devDependencies": {
         "@tailwindcss/vite": "^4.3.3",

@@ -1,13 +1,14 @@
 // Author: Mark Lagodych, xlagodm00
 
 import { Suspense, useMemo, useState } from "react";
+import { ErrorBoundary } from "react-error-boundary";
 
 import { Spinner } from "./spinner.tsx";
 
 import { GalleryView } from "./familyMemberPanel/gallery.tsx";
 
 import { Person } from "./model/familyTree.ts";
-import { Folder, Gallery, Photo } from "./model/photoGallery.ts";
+import { Gallery } from "./model/photoGallery.ts";
 
 export function FamilyMemberPanel(props: { person: Person; onClose: () => void }) {
     const [description, setDescription] = useState(props.person.description);
@@ -42,15 +43,24 @@ export function FamilyMemberPanel(props: { person: Person; onClose: () => void }
             />
 
             <div className="flex-auto flex min-h-0">
-                <Suspense
-                    fallback={
-                        <div className="m-auto">
-                            <Spinner />
+                <ErrorBoundary
+                    fallbackRender={({ error }) => (
+                        <div className="text-red-500">
+                            Failed to load gallery:{" "}
+                            {error instanceof Error ? error.message : "Unknown error"}
                         </div>
-                    }
+                    )}
                 >
-                    <GalleryView galleryPromise={galleryPromise} />
-                </Suspense>
+                    <Suspense
+                        fallback={
+                            <div className="m-auto">
+                                <Spinner />
+                            </div>
+                        }
+                    >
+                        <GalleryView galleryPromise={galleryPromise} />
+                    </Suspense>
+                </ErrorBoundary>
             </div>
         </div>
     );

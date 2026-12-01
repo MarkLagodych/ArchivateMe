@@ -144,9 +144,9 @@ export class Gallery {
         return Gallery.fromJson(personId, json);
     }
 
-    save(personId: PersonId): Promise<void> {
+    save(): Promise<void> {
         const json = this.toJson();
-        return saveGallery(personId, json);
+        return saveGallery(this.personId, json);
     }
 
     private generateNextPhotoId(): number {

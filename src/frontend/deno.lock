@@ -11,6 +11,7 @@
     "npm:@xyflow/react@^12.12.0": "12.12.0_@types+react@19.3.0_@types+react-dom@19.3.0_react@19.3.0_react-dom@19.3.0",
     "npm:oxlint@^1.81.0": "1.83.0",
     "npm:react-dom@^19.2.8": "19.3.0_react@19.3.0",
+    "npm:react-error-boundary@^6.1.6": "6.1.6_@types+react@19.3.0_react@19.3.0",
     "npm:react@^19.2.8": "19.3.0",
     "npm:tailwindcss@^4.3.3": "4.3.3",
     "npm:typescript@~6.0.2": "6.0.3",
@@ -754,6 +755,16 @@
         "scheduler"
       ]
     },
+    "react-error-boundary@6.1.6_@types+react@19.3.0_react@19.3.0": {
+      "integrity": "sha512-CDXPnXDGyFIbkwaaJ6u+xgsRmJhSi6YdgUDW1vnyKHfXp1a9pfAlM+ZET2CDu80/A+8iRcmXN0NSY9BCCoWP5A==",
+      "dependencies": [
+        "@types/react",
+        "react"
+      ],
+      "optionalPeers": [
+        "@types/react"
+      ]
+    },
     "react@19.3.0": {
       "integrity": "sha512-E8LUcbtBWt20bbl2YoHfx4ZDBdxVTfOKtCZn9cDSJ4l6/nuoApcpIBcj47t2wZoVX8g2ZHuMHbiShgCR1T5Sog=="
     },
@@ -861,6 +872,7 @@
         "npm:@xyflow/react@^12.12.0",
         "npm:oxlint@^1.81.0",
         "npm:react-dom@^19.2.8",
+        "npm:react-error-boundary@^6.1.6",
         "npm:react@^19.2.8",
         "npm:tailwindcss@^4.3.3",
         "npm:typescript@~6.0.2",

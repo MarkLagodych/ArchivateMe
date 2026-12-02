@@ -6,6 +6,7 @@ import { PersonId } from "./familyTree.ts";
 
 type FolderJson = {
     name: string;
+    id: number;
 
     /** Photo file name (ID + extension) -> Photo description */
     photos: Record<string, string>;
@@ -13,6 +14,7 @@ type FolderJson = {
 
 type GalleryJson = {
     nextPhotoId: number;
+    nextFolderId: number;
     folders: FolderJson[];
 };
 
@@ -77,16 +79,14 @@ export class Photo {
 }
 
 export class Folder {
-    readonly name: string;
+    readonly id: number;
+    name: string;
     photos: Photo[];
 
-    constructor(name: string = "", photos: Photo[] = []) {
+    constructor(id: number, name: string = "", photos: Photo[] = []) {
+        this.id = id;
         this.name = name;
         this.photos = photos;
-    }
-
-    static defaultFolder(): Folder {
-        return new Folder("General photos");
     }
 
     static fromJson(json: FolderJson): Folder {
@@ -94,11 +94,12 @@ export class Folder {
             new Photo(name, description)
         );
 
-        return new Folder(json.name, photos);
+        return new Folder(json.id, json.name, photos);
     }
 
     toJson(): FolderJson {
         return {
+            id: this.id,
             name: this.name,
             photos: Object.fromEntries(
                 this.photos.map((photo) => [photo.id, photo.description]),
@@ -110,26 +111,33 @@ export class Folder {
 export class Gallery {
     private readonly personId: PersonId;
     private nextPhotoId: number;
+    private nextFolderId: number;
     folders: Folder[];
 
-    constructor(personId: PersonId, nextPhotoId: number, folders: Folder[]) {
+    constructor(personId: PersonId, nextPhotoId: number, nextFolderId: number, folders: Folder[]) {
         this.personId = personId;
         this.nextPhotoId = nextPhotoId;
+        this.nextFolderId = nextFolderId;
         this.folders = folders;
     }
 
     static defaultGallery(personId: PersonId): Gallery {
-        return new Gallery(personId, 1, [Folder.defaultFolder()]);
+        const gallery = new Gallery(personId, 1, 1, []);
+        const generalFolder = gallery.newFolder();
+        generalFolder.name = "General";
+        gallery.folders.push(generalFolder);
+        return gallery;
     }
 
     static fromJson(personId: PersonId, json: GalleryJson): Gallery {
         const folders = json.folders.map((folderJson) => Folder.fromJson(folderJson));
-        return new Gallery(personId, json.nextPhotoId, folders);
+        return new Gallery(personId, json.nextPhotoId, json.nextFolderId, folders);
     }
 
     toJson(): GalleryJson {
         return {
             nextPhotoId: this.nextPhotoId,
+            nextFolderId: this.nextFolderId,
             folders: this.folders.map((folder) => folder.toJson()),
         };
     }
@@ -151,6 +159,15 @@ export class Gallery {
 
     private generateNextPhotoId(): number {
         return this.nextPhotoId++;
+    }
+
+    private generateNextFolderId(): number {
+        return this.nextFolderId++;
+    }
+
+    /** Only creates a new folder, it needs to be added to the gallery manually. */
+    newFolder(): Folder {
+        return new Folder(this.generateNextFolderId(), "");
     }
 
     /** Only uploads a photo, it needs to be added to the gallery manually. */

@@ -1,11 +1,11 @@
 import { use, useRef, useState } from "react";
 
-import { DragDropProvider, DragEndEvent } from "@dnd-kit/react";
+import { DragDropProvider, DragEndEvent, useDroppable } from "@dnd-kit/react";
 import { useSortable } from "@dnd-kit/react/sortable";
 import { move } from "@dnd-kit/helpers";
 
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faEllipsisVertical, faTrashCan } from "@fortawesome/free-solid-svg-icons";
+import { faEllipsisVertical, faFolder, faTrashCan } from "@fortawesome/free-solid-svg-icons";
 
 import { ContextMenu } from "radix-ui";
 
@@ -133,26 +133,50 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
     const draggingBorderClass = isDragging ? "border-4 border-blue-500 border-dashed" : "";
 
     return (
-        <DragDropProvider onDragEnd={onImageDragEnd}>
-            <div
-                onDragOver={onFileDragOver}
-                onDragLeave={onFileDragLeave}
-                onDrop={onFileDrop}
-                className={`min-h-0 flex flex-wrap content-start overflow-y-scroll ${draggingBorderClass}`}
-            >
-                {Array.from({ length: loadingPhotoCount }).map((_, i) => <LoadingPhoto key={i} />)}
+        <div className="w-full h-full flex flex-col">
+            <DragDropProvider onDragEnd={onImageDragEnd}>
+                <div className="flex flex-row overflow-x-scroll">
+                    <GalleryFolder folder={currentFolder} />
+                </div>
 
-                {photos.map((photo, index) => (
-                    <GalleryPhoto
-                        key={photo.id}
-                        gallery={gallery}
-                        photo={photo}
-                        index={index}
-                        onDelete={() => onDelete(index)}
-                    />
-                ))}
-            </div>
-        </DragDropProvider>
+                <div
+                    onDragOver={onFileDragOver}
+                    onDragLeave={onFileDragLeave}
+                    onDrop={onFileDrop}
+                    className={`min-h-0 flex flex-wrap content-start overflow-y-scroll ${draggingBorderClass}`}
+                >
+                    {Array.from({ length: loadingPhotoCount }).map((_, i) => (
+                        <LoadingPhoto key={i} />
+                    ))}
+
+                    {photos.map((photo, index) => (
+                        <GalleryPhoto
+                            key={photo.id}
+                            gallery={gallery}
+                            photo={photo}
+                            index={index}
+                            onDelete={() => onDelete(index)}
+                        />
+                    ))}
+                </div>
+            </DragDropProvider>
+        </div>
+    );
+}
+
+function GalleryFolder(props: { folder: Folder }) {
+    const { isDropTarget, ref } = useDroppable({ id: props.folder.id });
+
+    // TODO implement D&D for folders
+
+    return (
+        <div
+            ref={ref}
+            className="w-20 h-20 m-1 flex flex-col items-center justify-center bg-white rounded-md border border-gray-300"
+        >
+            <FontAwesomeIcon icon={faFolder} size="2x" />
+            <span>{props.folder.name}</span>
+        </div>
     );
 }
 
@@ -212,9 +236,12 @@ function GalleryPhoto(
                     <button
                         type="button"
                         onClick={openMenu}
-                        className="absolute top-1 right-1 w-6 h-6 rounded-full hover:bg-gray-200 active:bg-gray-300"
+                        className="absolute top-1 right-1 w-6 h-6 rounded-md hover:bg-slate-300/70 active:bg-slate-400/70"
                     >
-                        <FontAwesomeIcon icon={faEllipsisVertical} />
+                        <FontAwesomeIcon
+                            icon={faEllipsisVertical}
+                            className="text-white drop-shadow-sm drop-shadow-slate-900"
+                        />
                     </button>
                 </ContextMenu.Trigger>
 
@@ -222,7 +249,7 @@ function GalleryPhoto(
                     <ContextMenu.Content className="bg-white border border-gray-300 rounded-md shadow-lg">
                         <ContextMenu.Item
                             onSelect={props.onDelete}
-                            className="p-2 text-red-500 rounded-md hover:bg-gray-200 active:bg-gray-300"
+                            className="p-2 text-red-500 rounded-md hover:bg-gray-200 active:bg-gray-400 cursor-pointer"
                         >
                             <FontAwesomeIcon icon={faTrashCan} />
                             Delete

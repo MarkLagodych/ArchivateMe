@@ -1,6 +1,6 @@
 import { use, useRef, useState } from "react";
 
-import { DragDropProvider, DragEndEvent, useDroppable } from "@dnd-kit/react";
+import { DragDropProvider, DragEndEvent, useDragOperation, useDroppable } from "@dnd-kit/react";
 import { useSortable } from "@dnd-kit/react/sortable";
 import { move } from "@dnd-kit/helpers";
 
@@ -66,11 +66,59 @@ async function handleFiles(
     await updatePhotos([...addedPhotos, ...photos]);
 }
 
+async function moveToFolder(
+    sourceId: string,
+    targetId: string,
+    currentFolderId: number,
+    photos: Photo[],
+    gallery: Gallery,
+    updatePhotos: (photos: Photo[]) => Promise<void>,
+    saveGallery: (gallery: Gallery) => Promise<void>,
+) {
+    const folderId = parseInt(targetId.split("_")[1]);
+
+    if (folderId === currentFolderId) {
+        return;
+    }
+
+    const targetFolder = gallery.folders.find((f) => f.id === folderId);
+
+    if (!targetFolder) {
+        console.error("Target folder not found");
+        return;
+    }
+
+    const sourceIndex = photos.findIndex((p) => p.id === sourceId);
+
+    if (sourceIndex === -1) {
+        console.error("Source photo not found");
+        return;
+    }
+
+    const photoToMove = photos[sourceIndex];
+
+    // Remove the photo from the current folder
+    const newPhotos = [...photos];
+    newPhotos.splice(sourceIndex, 1);
+    await updatePhotos(newPhotos);
+
+    // Add the photo to the target folder
+    targetFolder.photos.unshift(photoToMove);
+    await saveGallery(gallery);
+}
+
 export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
     const gallery = use(props.galleryPromise);
 
-    // TODO add folder view
-    const currentFolder = gallery.folders[0];
+    const [currentFolderId, setCurrentFolderId] = useState(gallery.folders[0].id);
+
+    const currentFolder = gallery.folders.find((folder) => folder.id === currentFolderId) ??
+        gallery.folders[0];
+
+    function selectFolder(folder: Folder) {
+        setCurrentFolderId(folder.id);
+        setPhotos(folder.photos);
+    }
 
     const [photos, setPhotos] = useState(currentFolder.photos);
 
@@ -87,6 +135,27 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
     const [isDragging, setIsDragging] = useState(false);
 
     async function onImageDragEnd(event: DragEndEvent): Promise<void> {
+        if (event.canceled || event.operation.target === null || event.operation.source === null) {
+            return;
+        }
+
+        const sourceId = String(event.operation.source.id);
+        const targetId = String(event.operation.target.id);
+
+        if (!sourceId.startsWith("folder_") && targetId.startsWith("folder_")) {
+            await moveToFolder(
+                sourceId,
+                targetId,
+                currentFolderId,
+                photos,
+                gallery,
+                updatePhotos,
+                saveGallery,
+            );
+            return;
+        }
+
+        // Else, reorder the photos
         await updatePhotos(move(photos, event));
     }
 
@@ -136,14 +205,21 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
         <div className="w-full h-full flex flex-col">
             <DragDropProvider onDragEnd={onImageDragEnd}>
                 <div className="flex flex-row overflow-x-scroll">
-                    <GalleryFolder folder={currentFolder} />
+                    {gallery.folders.map((folder) => (
+                        <GalleryFolder
+                            key={folder.id}
+                            folder={folder}
+                            isSelected={folder.id === currentFolderId}
+                            onSelect={() => selectFolder(folder)}
+                        />
+                    ))}
                 </div>
 
                 <div
                     onDragOver={onFileDragOver}
                     onDragLeave={onFileDragLeave}
                     onDrop={onFileDrop}
-                    className={`min-h-0 flex flex-wrap content-start overflow-y-scroll ${draggingBorderClass}`}
+                    className={`min-h-0 flex-auto flex flex-wrap content-start overflow-y-scroll ${draggingBorderClass}`}
                 >
                     {Array.from({ length: loadingPhotoCount }).map((_, i) => (
                         <LoadingPhoto key={i} />
@@ -158,21 +234,36 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
                             onDelete={() => onDelete(index)}
                         />
                     ))}
+
+                    {photos.length === 0 && loadingPhotoCount === 0 && (
+                        <div className="w-full h-full min-h-0 flex-auto flex items-center justify-center text-gray-500">
+                            No images yet. Drop them here.
+                        </div>
+                    )}
                 </div>
             </DragDropProvider>
         </div>
     );
 }
 
-function GalleryFolder(props: { folder: Folder }) {
-    const { isDropTarget, ref } = useDroppable({ id: props.folder.id });
+function GalleryFolder(props: { folder: Folder; isSelected: boolean; onSelect: () => void }) {
+    const { isDropTarget, ref } = useDroppable({ id: "folder_" + props.folder.id });
 
-    // TODO implement D&D for folders
+    const backgroundClass = props.isSelected
+        ? "bg-blue-100"
+        : "bg-white hover:bg-gray-100 active:bg-gray-200";
+
+    const borderClass = isDropTarget
+        ? "border-4 border-blue-500"
+        : props.isSelected
+        ? "border-2 border-blue-500"
+        : "border border-gray-300";
 
     return (
         <div
             ref={ref}
-            className="w-20 h-20 m-1 flex flex-col items-center justify-center bg-white rounded-md border border-gray-300"
+            onClick={props.onSelect}
+            className={`w-20 h-20 m-1 flex flex-col items-center justify-center rounded-md ${backgroundClass} ${borderClass}`}
         >
             <FontAwesomeIcon icon={faFolder} size="2x" />
             <span>{props.folder.name}</span>
@@ -197,9 +288,18 @@ function GalleryPhoto(
     },
 ) {
     const [element, setElement] = useState<HTMLElement | null>(null);
-    const { isDragging } = useSortable({ id: props.photo.id, index: props.index, element });
+    const { isDragging, isDropping } = useSortable({
+        id: props.photo.id,
+        index: props.index,
+        element,
+    });
+    const { source, target } = useDragOperation();
 
     const shadowClass = isDragging ? "shadow-2xl shadow-slate-900" : "";
+    const shrinkClass = isDragging && source?.id === props.photo.id &&
+            String(target?.id ?? "").startsWith("folder_")
+        ? "scale-50"
+        : "";
 
     const triggerRef = useRef<HTMLElement | null>(null);
 
@@ -230,19 +330,21 @@ function GalleryPhoto(
                         src={props.gallery.getPhotoUrl(props.photo)}
                         alt={props.photo.description}
                         draggable={false}
-                        className={`w-32 h-32 object-cover m-1 rounded-md cursor-pointer ${shadowClass}`}
+                        className={`w-32 h-32 object-cover m-1 rounded-md cursor-pointer transition-transform duration-150 ${shadowClass} ${shrinkClass}`}
                     />
 
-                    <button
-                        type="button"
-                        onClick={openMenu}
-                        className="absolute top-1 right-1 w-6 h-6 rounded-md hover:bg-slate-300/70 active:bg-slate-400/70"
-                    >
-                        <FontAwesomeIcon
-                            icon={faEllipsisVertical}
-                            className="text-white drop-shadow-sm drop-shadow-slate-900"
-                        />
-                    </button>
+                    {!isDragging && !isDropping && (
+                        <button
+                            type="button"
+                            onClick={openMenu}
+                            className="absolute top-1 right-1 w-6 h-6 rounded-md hover:bg-slate-300/70 active:bg-slate-400/70"
+                        >
+                            <FontAwesomeIcon
+                                icon={faEllipsisVertical}
+                                className="text-white drop-shadow-sm drop-shadow-slate-900"
+                            />
+                        </button>
+                    )}
                 </ContextMenu.Trigger>
 
                 <ContextMenu.Portal>

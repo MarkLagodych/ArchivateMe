@@ -3,14 +3,17 @@
 import { Edge, Node } from "@xyflow/react";
 
 export const NODE_WIDTH = 188;
-export const NODE_HEIGHT = 56;
+export const NODE_HEIGHT = 220;
 export const UNION_SIZE = 10;
 
 export type PersonNodeData = {
     label: string;
+    birthLabel?: string;
+    deathLabel?: string;
     onAdd?: (id: string, direction: "above" | "below" | "left" | "right") => void;
     onRemove?: (id: string) => void;
     onRename?: (id: string, name: string) => void;
+    onShowDetail?: (id: string) => void;
     partnerName?: string;
 };
 

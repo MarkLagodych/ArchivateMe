@@ -101,9 +101,17 @@ export function FamilyTreeView(
         );
     }, [props.tree]);
 
+    const showDetail = useCallback((id: string) => {
+        const person = props.tree.members[id];
+        if (!person) return;
+
+        props.onSetDetailPerson(person);
+        props.onShowDetail();
+    }, [props.tree, props.onSetDetailPerson, props.onShowDetail]);
+
     const flowNodes = useMemo(
-        () => createInteractiveNodes(nodes, props.tree, addPerson, removePerson, renamePerson),
-        [nodes, props.tree, addPerson, removePerson, renamePerson],
+        () => createInteractiveNodes(nodes, props.tree, addPerson, removePerson, renamePerson, showDetail),
+        [nodes, props.tree, addPerson, removePerson, renamePerson, showDetail],
     );
 
     const flowEdges = useMemo(

@@ -21,7 +21,11 @@ function personToNode(person: Person): PersonNode {
     return {
         id: person.id,
         type: "person",
-        data: { label: person.name },
+        data: {
+            label: person.name,
+            birthLabel: person.birthDate?.getFullYear().toString(),
+            deathLabel: person.deathDate?.getFullYear().toString(),
+        },
         position: { x: person.x, y: person.y },
     };
 }
@@ -249,6 +253,7 @@ export function createInteractiveNodes(
     addPerson: NonNullable<PersonNodeData["onAdd"]>,
     removePerson: NonNullable<PersonNodeData["onRemove"]>,
     renamePerson: NonNullable<PersonNodeData["onRename"]>,
+    showDetail: NonNullable<PersonNodeData["onShowDetail"]>,
 ): FamilyNode[] {
     return nodes.map((node) => {
         if (node.type !== "person") return node;
@@ -262,6 +267,7 @@ export function createInteractiveNodes(
                 onAdd: addPerson,
                 onRemove: removePerson,
                 onRename: renamePerson,
+                onShowDetail: showDetail,
             },
         };
     });

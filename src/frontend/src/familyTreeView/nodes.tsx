@@ -1,6 +1,15 @@
 // Author: Frederik Karl Heck, xheckfr00
 
-import { ComponentPropsWithRef, useState } from "react";
+import { ComponentPropsWithRef } from "react";
+
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import {
+    faArrowDown,
+    faArrowUp,
+    faCircleInfo,
+    faTrash,
+    faUserPlus,
+} from "@fortawesome/free-solid-svg-icons";
 
 import { BaseEdge, EdgeProps, Handle, NodeProps, Position } from "@xyflow/react";
 
@@ -21,70 +30,59 @@ function HandleButton({ className, ...props }: ComponentPropsWithRef<"button">) 
 }
 
 function PersonNodeActions({ id, data }: { id: string; data: PersonNodeData }) {
-    const [relationshipSide, setRelationshipSide] = useState<"left" | "right" | null>(null);
-
-    const toggleRelationshipSide = (side: "left" | "right") => {
-        setRelationshipSide((currentSide) => currentSide === side ? null : side);
-    };
-
-    const addPartner = () => {
-        if (!relationshipSide) return;
-
-        data.onAdd?.(id, relationshipSide);
-        setRelationshipSide(null);
-    };
-
-    const menuPosition = relationshipSide === "left" ? "right-4 -translate-x-full" : "left-4";
     const childTitle = data.partnerName ? `Add child with ${data.partnerName}` : "Add child";
 
     return (
         <>
             <HandleButton
-                className="left-1/2 -top-3 -translate-x-1/2"
+                className="left-1/2 -top-12 -translate-x-1/2"
                 title="Add parent above"
                 onClick={() => data.onAdd?.(id, "above")}
             >
-                ▲
+                <FontAwesomeIcon icon={faArrowUp} />
             </HandleButton>
             <HandleButton
-                className="-left-3 top-1/2 -translate-y-1/2"
-                disabled={Boolean(data.partnerName)}
-                title="Add partner on the left"
-                onClick={() => toggleRelationshipSide("left")}
-            >
-                ◀
-            </HandleButton>
-            <HandleButton
-                className="-right-3 top-1/2 -translate-y-1/2"
-                disabled={Boolean(data.partnerName)}
-                title="Add partner on the right"
-                onClick={() => toggleRelationshipSide("right")}
-            >
-                ▶
-            </HandleButton>
-            {relationshipSide && (
-                <button
-                    type="button"
-                    className={`nodrag absolute top-1/2 z-10 rounded border bg-white p-2 text-sm shadow ${menuPosition}`}
-                    onClick={addPartner}
-                >
-                    Add partner
-                </button>
-            )}
-            <HandleButton
-                className="bottom-[-12px] left-1/2 -translate-x-1/2"
+                className="bottom-[-48px] left-1/2 -translate-x-1/2"
                 title={childTitle}
                 onClick={() => data.onAdd?.(id, "below")}
             >
-                ▼
+                <FontAwesomeIcon icon={faArrowDown} />
             </HandleButton>
-            <HandleButton
-                className="-right-2 -top-2 border-red-200 bg-red-50 text-red-600"
-                title="Remove person"
-                onClick={() => data.onRemove?.(id)}
-            >
-                ✕
-            </HandleButton>
+            <div className="nodrag absolute -right-14 top-1/2 z-10 flex -translate-y-1/2 flex-col gap-2">
+                <button
+                    type="button"
+                    className="flex h-8 w-8 items-center justify-center rounded-full border bg-white text-sm shadow"
+                    title="Show details"
+                    aria-label="Show details"
+                    onClick={() => data.onShowDetail?.(id)}
+                >
+                    <FontAwesomeIcon icon={faCircleInfo} />
+                </button>
+                <button
+                    type="button"
+                    className="flex h-8 w-8 items-center justify-center rounded-full border bg-white text-sm shadow disabled:cursor-not-allowed disabled:opacity-50"
+                    disabled={Boolean(data.partnerName)}
+                    title="Add partner"
+                    aria-label="Add partner"
+                    onClick={() => data.onAdd?.(id, "right")}
+                >
+                    <FontAwesomeIcon icon={faUserPlus} />
+                </button>
+                <button
+                    type="button"
+                    className="flex h-8 w-8 items-center justify-center rounded-full border border-red-200 bg-red-50 text-sm text-red-600 shadow hover:bg-red-100"
+                    title="Remove person"
+                    aria-label="Remove person"
+                    onClick={() => {
+                        const name = data.label.trim() || "this person";
+                        if (window.confirm(`Remove ${name} from the family tree? This cannot be undone.`)) {
+                            data.onRemove?.(id);
+                        }
+                    }}
+                >
+                    <FontAwesomeIcon icon={faTrash} />
+                </button>
+            </div>
         </>
     );
 }
@@ -138,18 +136,41 @@ export function PersonNodeComponent({ id, data, selected }: NodeProps<PersonNode
     const borderStyle = selected
         ? "border-2 border-sky-600 shadow-md"
         : "border border-slate-300 shadow-sm";
+    const lifetime = [data.birthLabel, data.deathLabel]
+        .filter(Boolean)
+        .join(" – ");
 
     return (
         <div
-            className={`relative flex h-14 w-[188px] items-center justify-center rounded-xl bg-white px-4 ${borderStyle}`}
+            className={`relative h-[220px] w-[188px] rounded-[24px] bg-white p-3 ${borderStyle}`}
         >
             {selected && <PersonNodeActions id={id} data={data} />}
+            <div className="mx-auto flex h-[130px] w-[158px] items-end justify-center overflow-hidden rounded-[18px] border-2 border-slate-700 bg-slate-100">
+                <svg
+                    aria-label="Person portrait placeholder"
+                    viewBox="0 0 158 130"
+                    className="h-full w-full"
+                >
+                    <circle cx="79" cy="48" r="27" fill="#e5e7eb" stroke="#334155" strokeWidth="5" />
+                    <path
+                        d="M31 130c4-43 20-57 48-57s44 14 48 57"
+                        fill="#e5e7eb"
+                        stroke="#334155"
+                        strokeWidth="5"
+                    />
+                </svg>
+            </div>
             <input
-                className="nodrag w-full min-w-0 border-0 bg-transparent text-center text-sm font-semibold outline-none"
+                className="nodrag mt-2 w-full border-0 bg-transparent text-center text-lg font-bold text-slate-900 outline-none"
                 aria-label="Person name"
                 value={data.label}
                 onChange={(event) => data.onRename?.(id, event.target.value)}
             />
+            {lifetime && (
+                <div className="mt-1 text-center text-sm font-semibold text-slate-600">
+                    {lifetime}
+                </div>
+            )}
             <PersonNodeHandles />
         </div>
     );

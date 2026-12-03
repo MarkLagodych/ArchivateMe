@@ -82,4 +82,38 @@ public class ApiController {
                     .body("Failed to delete file: " + e.getMessage());
         }
     }
+
+    /// 1. Gets the file path without extension, e.g. `a/b/c`.
+    /// 2. Globs the file by extension, i.e. `a/b/c.*`.
+    /// 3. Redirects to the first matching file, e.g. `a/b/c.jpg`.
+    @GetMapping("/globExtAndRedirect")
+    ResponseEntity<Void> globExtAndRedirect(@RequestParam("path") String pathParam) {
+        var path = Paths.get("./db", pathParam);
+
+        var parent = path.getParent();
+        if (parent == null || !Files.exists(parent)) {
+            return ResponseEntity.notFound().build();
+        }
+
+        try {
+            var globPattern = path.getFileName().toString() + ".*";
+            var matchingFiles = Files.newDirectoryStream(parent, globPattern);
+
+            for (var matchingFile : matchingFiles) {
+                var result = Paths.get("./db")
+                        .relativize(matchingFile)
+                        .toString();
+
+                return ResponseEntity.status(302)
+                        .header("Location", "../" + result) // go up from /api/
+                        .build();
+            }
+
+            return ResponseEntity.notFound().build();
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError()
+                    .build();
+        }
+    }
+
 }

@@ -11,7 +11,8 @@ import { ContextMenu } from "radix-ui";
 
 import { Spinner } from "../spinner.tsx";
 
-import { Folder, Gallery, isSupportedImageFile, Photo } from "../model/photoGallery.ts";
+import { Folder, Gallery, Photo } from "../model/photoGallery.ts";
+import { isSupportedImageFile } from "../model/imageUtils.ts";
 
 async function saveGallery(gallery: Gallery) {
     try {

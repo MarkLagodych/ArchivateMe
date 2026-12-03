@@ -37,6 +37,11 @@ export async function deleteFile(path: string): Promise<void> {
     }
 }
 
+/** @returns The URL for the globbed file. */
+export function makeGlobbedFileUrl(filePathWithoutExtension: string): string {
+    return `/api/globExtAndRedirect?path=${encodeURIComponent(filePathWithoutExtension)}`;
+}
+
 /** @returns The parsed JSON data or null if the server returns 404 Not Found. */
 export async function loadJson<T>(path: string): Promise<T | null> {
     const response = await loadFile(path);

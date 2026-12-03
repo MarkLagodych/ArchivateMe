@@ -1,6 +1,7 @@
 // Frederik Karl Heck, xheckfr00
 
-import { loadJson, saveJson } from "../api/fileApi.ts";
+import { loadJson, makeGlobbedFileUrl, saveBlob, saveJson } from "../api/fileApi.ts";
+import { getImageExtension } from "./imageUtils.ts";
 
 /** UUID */
 export type PersonId = string;
@@ -25,6 +26,9 @@ interface FamilyTreeJson {
 
 const loadFamilyTreeJson = () => loadJson<FamilyTreeJson>("familyTree.json");
 const saveFamilyTreeJson = (data: FamilyTreeJson) => saveJson(data, "familyTree.json");
+
+const saveProfile = (personId: PersonId, photoName: string, profileBlob: Blob) =>
+    saveBlob(profileBlob, `${personId}/${photoName}`);
 
 export class Person {
     id: PersonId;
@@ -145,6 +149,16 @@ export class Person {
         if (this.partner) {
             this.removePartner(this.partner);
         }
+    }
+
+    async saveProfile(profilePicture: File): Promise<void> {
+        const name = "profile" + getImageExtension(profilePicture.type);
+
+        await saveProfile(this.id, name, profilePicture);
+    }
+
+    getProfilePictureUrl(): string {
+        return makeGlobbedFileUrl(`${this.id}/profile`);
     }
 }
 

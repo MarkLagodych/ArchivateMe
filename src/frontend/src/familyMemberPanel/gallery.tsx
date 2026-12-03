@@ -378,10 +378,12 @@ function GalleryFolder(props: {
         element,
         accept: ["photo"],
     });
+    const { source } = useDragOperation();
 
     const menuTriggerRef = useRef<HTMLElement | null>(null);
 
     const shadowClass = isDragging ? "shadow-2xl shadow-slate-900" : "";
+    const isPhotoBeingDragged = source?.type === "photo";
 
     const backgroundClass = props.isSelected
         ? "bg-blue-100"
@@ -389,6 +391,8 @@ function GalleryFolder(props: {
 
     const borderClass = isDropTarget
         ? "border-4 border-blue-500"
+        : isPhotoBeingDragged
+        ? "border-2 border-blue-300 border-dashed"
         : props.isSelected
         ? "border-2 border-blue-500"
         : "border border-gray-300";

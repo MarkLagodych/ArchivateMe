@@ -1,6 +1,6 @@
 import { use, useRef, useState } from "react";
 
-import { DragDropProvider, DragEndEvent, useDragOperation, useDroppable } from "@dnd-kit/react";
+import { DragDropProvider, DragEndEvent, useDragOperation } from "@dnd-kit/react";
 import { useSortable } from "@dnd-kit/react/sortable";
 import { move } from "@dnd-kit/helpers";
 
@@ -8,6 +8,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
     faEllipsisVertical,
     faFolder,
+    faPen,
     faPlus,
     faTrashCan,
 } from "@fortawesome/free-solid-svg-icons";
@@ -113,6 +114,23 @@ async function moveToFolder(
     await saveGallery(gallery);
 }
 
+function openContextMenu(e: React.MouseEvent<HTMLButtonElement>, trigger: HTMLElement | null) {
+    e.stopPropagation();
+
+    if (!trigger) {
+        return;
+    }
+
+    trigger.dispatchEvent(
+        new MouseEvent("contextmenu", {
+            bubbles: true,
+            cancelable: true,
+            clientX: e.clientX,
+            clientY: e.clientY,
+        }),
+    );
+}
+
 export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
     const gallery = use(props.galleryPromise);
 
@@ -150,6 +168,43 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
         await saveGallery(gallery);
     }
 
+    async function renameFolder(folder: Folder): Promise<void> {
+        const name = prompt("Rename folder", folder.name);
+
+        if (name === null) {
+            return;
+        }
+
+        const trimmedName = name.trim();
+
+        if (trimmedName.length === 0) {
+            alert("Folder name cannot be empty");
+            return;
+        }
+
+        folder.name = trimmedName;
+        await updateFolders([...folders]);
+    }
+
+    async function deleteFolder(folder: Folder): Promise<void> {
+        if (folders.length === 1) {
+            alert("Cannot delete the last folder");
+            return;
+        }
+
+        if (folder.photos.length > 0) {
+            alert("Move or delete all photos in this folder before deleting it");
+            return;
+        }
+
+        const remainingFolders = folders.filter((item) => item.id !== folder.id);
+        await updateFolders(remainingFolders);
+
+        if (currentFolderId === folder.id) {
+            selectFolder(remainingFolders[0]);
+        }
+    }
+
     async function onImageDragEnd(event: DragEndEvent): Promise<void> {
         if (event.canceled || event.operation.target === null || event.operation.source === null) {
             return;
@@ -158,6 +213,20 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
         const sourceId = String(event.operation.source.id);
         const targetId = String(event.operation.target.id);
 
+        if (sourceId.startsWith("folder_")) {
+            if (targetId.startsWith("folder_")) {
+                const reorderedFolders = move(
+                    folders.map((folder) => ({ id: `folder_${folder.id}`, folder })),
+                    event,
+                ).map(({ folder }) => folder);
+
+                await updateFolders(reorderedFolders);
+            }
+
+            return;
+        }
+
+        // If dragging a photo onto a folder, move the photo to that folder
         if (!sourceId.startsWith("folder_") && targetId.startsWith("folder_")) {
             await moveToFolder(
                 sourceId,
@@ -230,12 +299,15 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
                 <div className="min-h-24 flex flex-row overflow-x-scroll">
                     <AddGalleryFolderButton onClick={addFolder} />
 
-                    {gallery.folders.map((folder) => (
+                    {folders.map((folder, index) => (
                         <GalleryFolder
                             key={folder.id}
                             folder={folder}
+                            index={index}
                             isSelected={folder.id === currentFolderId}
                             onSelect={() => selectFolder(folder)}
+                            onRename={() => renameFolder(folder)}
+                            onDelete={() => deleteFolder(folder)}
                         />
                     ))}
                 </div>
@@ -283,8 +355,25 @@ function AddGalleryFolderButton(props: { onClick: () => void }) {
     );
 }
 
-function GalleryFolder(props: { folder: Folder; isSelected: boolean; onSelect: () => void }) {
-    const { isDropTarget, ref } = useDroppable({ id: "folder_" + props.folder.id });
+function GalleryFolder(props: {
+    folder: Folder;
+    index: number;
+    isSelected: boolean;
+    onSelect: () => void;
+    onRename: () => Promise<void>;
+    onDelete: () => Promise<void>;
+}) {
+    const [element, setElement] = useState<HTMLElement | null>(null);
+    const { isDropTarget, isDragging, isDropping } = useSortable({
+        id: "folder_" + props.folder.id,
+        index: props.index,
+        element,
+        type: "folder",
+        accept: ["folder"],
+    });
+    const menuTriggerRef = useRef<HTMLElement | null>(null);
+
+    const shadowClass = isDragging ? "shadow-2xl shadow-slate-900" : "";
 
     const backgroundClass = props.isSelected
         ? "bg-blue-100"
@@ -297,16 +386,52 @@ function GalleryFolder(props: { folder: Folder; isSelected: boolean; onSelect: (
         : "border border-gray-300";
 
     return (
-        <div
-            ref={ref}
-            onClick={props.onSelect}
-            className={`w-20 h-20 min-w-20 min-h-20 m-1 flex flex-col items-center justify-center rounded-md cursor-pointer ${backgroundClass} ${borderClass}`}
-        >
-            <FontAwesomeIcon icon={faFolder} size="2x" />
-            <span className="w-full min-w-0 break-words text-center line-clamp-2">
-                {props.folder.name}
-            </span>
-        </div>
+        <ContextMenu.Root>
+            <ContextMenu.Trigger ref={menuTriggerRef} asChild>
+                <div
+                    ref={setElement}
+                    onClick={props.onSelect}
+                    className={`relative w-20 h-20 min-w-20 min-h-20 m-1 flex flex-col items-center justify-center rounded-md cursor-pointer ${backgroundClass} ${borderClass} ${shadowClass}`}
+                >
+                    <FontAwesomeIcon icon={faFolder} size="2x" />
+                    <span className="w-full min-w-0 break-words text-center line-clamp-2">
+                        {props.folder.name}
+                    </span>
+
+                    {!isDragging && !isDropping && (
+                        <button
+                            type="button"
+                            onClick={(e) => openContextMenu(e, menuTriggerRef.current)}
+                            className="absolute top-0 right-0 w-6 h-6 rounded-md hover:bg-slate-300/70 active:bg-slate-400/70"
+                        >
+                            <FontAwesomeIcon
+                                icon={faEllipsisVertical}
+                                className="text-gray-600"
+                            />
+                        </button>
+                    )}
+                </div>
+            </ContextMenu.Trigger>
+
+            <ContextMenu.Portal>
+                <ContextMenu.Content className="bg-white border border-gray-300 rounded-md shadow-lg">
+                    <ContextMenu.Item
+                        onSelect={props.onRename}
+                        className="p-2 rounded-md hover:bg-gray-200 active:bg-gray-400 cursor-pointer"
+                    >
+                        <FontAwesomeIcon icon={faPen} />
+                        Rename
+                    </ContextMenu.Item>
+                    <ContextMenu.Item
+                        onSelect={props.onDelete}
+                        className="p-2 text-red-500 rounded-md hover:bg-gray-200 active:bg-gray-400 cursor-pointer"
+                    >
+                        <FontAwesomeIcon icon={faTrashCan} />
+                        Delete
+                    </ContextMenu.Item>
+                </ContextMenu.Content>
+            </ContextMenu.Portal>
+        </ContextMenu.Root>
     );
 }
 
@@ -331,6 +456,8 @@ function GalleryPhoto(
         id: props.photo.id,
         index: props.index,
         element,
+        type: "photo",
+        accept: "photo",
     });
     const { source, target } = useDragOperation();
 
@@ -340,30 +467,13 @@ function GalleryPhoto(
         ? "scale-50"
         : "";
 
-    const triggerRef = useRef<HTMLElement | null>(null);
-
-    function openMenu(e: React.MouseEvent<HTMLButtonElement>) {
-        e.stopPropagation();
-
-        if (!triggerRef.current) {
-            return;
-        }
-
-        triggerRef.current.dispatchEvent(
-            new MouseEvent("contextmenu", {
-                bubbles: true,
-                cancelable: true,
-                clientX: e.clientX,
-                clientY: e.clientY,
-            }),
-        );
-    }
+    const menuTriggerRef = useRef<HTMLElement | null>(null);
 
     // TODO add image preview
     return (
         <div ref={setElement} className="relative">
             <ContextMenu.Root>
-                <ContextMenu.Trigger ref={triggerRef}>
+                <ContextMenu.Trigger ref={menuTriggerRef}>
                     <img
                         key={props.photo.id}
                         src={props.gallery.getPhotoUrl(props.photo)}
@@ -375,7 +485,7 @@ function GalleryPhoto(
                     {!isDragging && !isDropping && (
                         <button
                             type="button"
-                            onClick={openMenu}
+                            onClick={(e) => openContextMenu(e, menuTriggerRef.current)}
                             className="absolute top-1 right-1 w-6 h-6 rounded-md hover:bg-slate-300/70 active:bg-slate-400/70"
                         >
                             <FontAwesomeIcon

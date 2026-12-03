@@ -1,6 +1,6 @@
 import { use, useRef, useState } from "react";
 
-import { DragDropProvider, DragEndEvent, useDragOperation } from "@dnd-kit/react";
+import { DragDropProvider, DragEndEvent, useDragOperation, useDroppable } from "@dnd-kit/react";
 import { useSortable } from "@dnd-kit/react/sortable";
 import { move } from "@dnd-kit/helpers";
 
@@ -364,13 +364,21 @@ function GalleryFolder(props: {
     onDelete: () => Promise<void>;
 }) {
     const [element, setElement] = useState<HTMLElement | null>(null);
-    const { isDropTarget, isDragging, isDropping } = useSortable({
+
+    const { isDragging, isDropping } = useSortable({
         id: "folder_" + props.folder.id,
         index: props.index,
         element,
         type: "folder",
         accept: ["folder"],
     });
+
+    const { isDropTarget } = useDroppable({
+        id: "folder_" + props.folder.id,
+        element,
+        accept: ["photo"],
+    });
+
     const menuTriggerRef = useRef<HTMLElement | null>(null);
 
     const shadowClass = isDragging ? "shadow-2xl shadow-slate-900" : "";
@@ -457,7 +465,7 @@ function GalleryPhoto(
         index: props.index,
         element,
         type: "photo",
-        accept: "photo",
+        accept: ["photo"],
     });
     const { source, target } = useDragOperation();
 

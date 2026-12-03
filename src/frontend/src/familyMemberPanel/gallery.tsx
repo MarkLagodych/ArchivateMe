@@ -5,7 +5,12 @@ import { useSortable } from "@dnd-kit/react/sortable";
 import { move } from "@dnd-kit/helpers";
 
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faEllipsisVertical, faFolder, faTrashCan } from "@fortawesome/free-solid-svg-icons";
+import {
+    faEllipsisVertical,
+    faFolder,
+    faPlus,
+    faTrashCan,
+} from "@fortawesome/free-solid-svg-icons";
 
 import { ContextMenu } from "radix-ui";
 
@@ -121,9 +126,13 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
         setPhotos(folder.photos);
     }
 
+    const [folders, setFolders] = useState(gallery.folders);
+
     const [photos, setPhotos] = useState(currentFolder.photos);
 
     const [loadingPhotoCount, setLoadingPhotoCount] = useState(0);
+
+    const [isDragging, setIsDragging] = useState(false);
 
     async function updatePhotos(photos: Photo[]): Promise<void> {
         currentFolder.photos = photos;
@@ -133,7 +142,13 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
         await saveGallery(gallery);
     }
 
-    const [isDragging, setIsDragging] = useState(false);
+    async function updateFolders(folders: Folder[]): Promise<void> {
+        gallery.folders = folders;
+
+        setFolders(folders);
+
+        await saveGallery(gallery);
+    }
 
     async function onImageDragEnd(event: DragEndEvent): Promise<void> {
         if (event.canceled || event.operation.target === null || event.operation.source === null) {
@@ -200,12 +215,21 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
         await updatePhotos(newPhotos);
     }
 
+    async function addFolder() {
+        const folder = gallery.newFolder();
+        folder.name = "New Folder";
+
+        await updateFolders([...folders, folder]);
+    }
+
     const draggingBorderClass = isDragging ? "border-4 border-blue-500 border-dashed" : "";
 
     return (
         <div className="w-full h-full flex flex-col">
             <DragDropProvider onDragEnd={onImageDragEnd}>
-                <div className="flex flex-row overflow-x-scroll">
+                <div className="min-h-24 flex flex-row overflow-x-scroll">
+                    <AddGalleryFolderButton onClick={addFolder} />
+
                     {gallery.folders.map((folder) => (
                         <GalleryFolder
                             key={folder.id}
@@ -247,6 +271,18 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
     );
 }
 
+function AddGalleryFolderButton(props: { onClick: () => void }) {
+    return (
+        <div
+            className="w-14 h-20 min-w-14 m-1 flex flex-col items-center justify-center rounded-md bg-white hover:bg-gray-200 active:bg-gray-300 border border-gray-300 cursor-pointer"
+            onClick={props.onClick}
+        >
+            <FontAwesomeIcon icon={faPlus} size="2x" />
+            <span>Add</span>
+        </div>
+    );
+}
+
 function GalleryFolder(props: { folder: Folder; isSelected: boolean; onSelect: () => void }) {
     const { isDropTarget, ref } = useDroppable({ id: "folder_" + props.folder.id });
 
@@ -264,10 +300,12 @@ function GalleryFolder(props: { folder: Folder; isSelected: boolean; onSelect: (
         <div
             ref={ref}
             onClick={props.onSelect}
-            className={`w-20 h-20 m-1 flex flex-col items-center justify-center rounded-md ${backgroundClass} ${borderClass}`}
+            className={`w-20 h-20 min-w-20 min-h-20 m-1 flex flex-col items-center justify-center rounded-md cursor-pointer ${backgroundClass} ${borderClass}`}
         >
             <FontAwesomeIcon icon={faFolder} size="2x" />
-            <span>{props.folder.name}</span>
+            <span className="w-full min-w-0 break-words text-center line-clamp-2">
+                {props.folder.name}
+            </span>
         </div>
     );
 }

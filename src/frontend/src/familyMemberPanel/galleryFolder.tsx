@@ -20,8 +20,8 @@ import { ContextMenuContent, ContextMenuItem, openContextMenu } from "../utils.t
 
 import { Folder } from "../model/photoGallery.ts";
 
-function makeDndFolderId(idClass: string, folder: Folder): string {
-    return `${idClass}:${folder.id}`;
+export function makeDndFolderId(folder: Folder, idClass: "sortable" | "droppable"): string {
+    return `folder_${idClass}:${folder.id}`;
 }
 
 export function getFolderIdFromDndId(dndId: string): number {
@@ -51,25 +51,26 @@ export function GalleryFolder(props: {
     const [element, setElement] = useState<HTMLElement | null>(null);
 
     const { isDragging, isDropping } = useSortable({
-        id: makeDndFolderId("folder_sortable", props.folder),
+        id: makeDndFolderId(props.folder, "sortable"),
         index: props.index,
         element,
         type: "folder",
+        group: "folders",
         accept: ["folder"],
     });
 
     const { isDropTarget } = useDroppable({
-        id: makeDndFolderId("folder_droppable", props.folder),
+        id: makeDndFolderId(props.folder, "droppable"),
         element,
         type: "folder",
         accept: ["photo"],
     });
-    const { source } = useDragOperation();
+    const drag = useDragOperation();
 
     const menuTriggerRef = useRef<HTMLElement | null>(null);
 
     const shadowClass = isDragging ? "shadow-2xl shadow-slate-900" : "";
-    const isPhotoBeingDragged = source?.type === "photo";
+    const isPhotoBeingDragged = drag.source?.type === "photo";
 
     const backgroundClass = props.isSelected
         ? "bg-blue-100"

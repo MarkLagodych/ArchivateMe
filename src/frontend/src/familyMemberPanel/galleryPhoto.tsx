@@ -36,15 +36,13 @@ export function GalleryPhoto(
         index: props.index,
         element,
         type: "photo",
+        group: "photos",
         accept: ["photo"],
     });
-    const { source, target } = useDragOperation();
+    const drag = useDragOperation();
 
     const shadowClass = isDragging ? "shadow-2xl shadow-slate-900" : "";
-    const shrinkClass = isDragging && source?.id === props.photo.id &&
-            String(target?.id ?? "").startsWith("folder_")
-        ? "scale-50"
-        : "";
+    const shrinkClass = isDragging && drag.target?.type === "folder" ? "scale-50" : "";
 
     const menuTriggerRef = useRef<HTMLElement | null>(null);
 

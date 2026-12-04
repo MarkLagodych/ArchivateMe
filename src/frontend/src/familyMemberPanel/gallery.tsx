@@ -5,7 +5,12 @@ import { use, useState } from "react";
 import { move } from "@dnd-kit/helpers";
 import { DragDropProvider, DragEndEvent } from "@dnd-kit/react";
 
-import { AddGalleryFolderButton, GalleryFolder, getFolderIdFromDndId } from "./galleryFolder.tsx";
+import {
+    AddGalleryFolderButton,
+    GalleryFolder,
+    getFolderIdFromDndId,
+    makeDndFolderId,
+} from "./galleryFolder.tsx";
 import { GalleryPhoto, LoadingPhoto } from "./galleryPhoto.tsx";
 import { PhotoViewer } from "./photoViewer.tsx";
 
@@ -132,17 +137,17 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
     async function updatePhotos(photos: Photo[]): Promise<void> {
         currentFolder.photos = photos;
 
-        setPhotos(photos);
-
         await saveGallery(gallery);
+
+        setPhotos(photos);
     }
 
     async function updateFolders(folders: Folder[]): Promise<void> {
         gallery.folders = folders;
 
-        setFolders(folders);
-
         await saveGallery(gallery);
+
+        setFolders(folders);
     }
 
     async function renameFolder(folder: Folder): Promise<void> {
@@ -152,7 +157,7 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
             return;
         }
 
-        const trimmedName = name.trim();
+        const trimmedName = name.trim().normalize();
 
         if (trimmedName.length === 0) {
             alert("Folder name cannot be empty");
@@ -192,7 +197,7 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
         if (source.type === "folder") {
             if (target.type === "folder") {
                 const reorderedFolders = move(
-                    folders.map((folder) => ({ id: `folder_${folder.id}`, folder })),
+                    folders.map((folder) => ({ id: makeDndFolderId(folder, "sortable"), folder })),
                     event,
                 ).map(({ folder }) => folder);
 

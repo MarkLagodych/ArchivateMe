@@ -51,15 +51,6 @@ function PersonNodeActions({ id, data }: { id: string; data: PersonNodeData }) {
             <div className="nodrag absolute -right-14 top-1/2 z-10 flex -translate-y-1/2 flex-col gap-2">
                 <button
                     type="button"
-                    className="flex h-8 w-8 items-center justify-center rounded-full border bg-white text-sm shadow"
-                    title="Show details"
-                    aria-label="Show details"
-                    onClick={() => data.onShowDetail?.(id)}
-                >
-                    <FontAwesomeIcon icon={faCircleInfo} />
-                </button>
-                <button
-                    type="button"
                     className="flex h-8 w-8 items-center justify-center rounded-full border bg-white text-sm shadow disabled:cursor-not-allowed disabled:opacity-50"
                     disabled={Boolean(data.partnerName)}
                     title="Add partner"
@@ -75,7 +66,11 @@ function PersonNodeActions({ id, data }: { id: string; data: PersonNodeData }) {
                     aria-label="Remove person"
                     onClick={() => {
                         const name = data.label.trim() || "this person";
-                        if (window.confirm(`Remove ${name} from the family tree? This cannot be undone.`)) {
+                        if (
+                            window.confirm(
+                                `Remove ${name} from the family tree? This cannot be undone.`,
+                            )
+                        ) {
                             data.onRemove?.(id);
                         }
                     }}
@@ -144,14 +139,30 @@ export function PersonNodeComponent({ id, data, selected }: NodeProps<PersonNode
         <div
             className={`relative h-[220px] w-[188px] rounded-[24px] bg-white p-3 ${borderStyle}`}
         >
+            <button
+                type="button"
+                className="nodrag absolute right-4 top-4 z-10 flex h-8 w-8 items-center justify-center rounded-full border bg-white text-sm shadow"
+                title="Show details"
+                aria-label="Show details"
+                onClick={() => data.onShowDetail?.(id)}
+            >
+                <FontAwesomeIcon icon={faCircleInfo} />
+            </button>
             {selected && <PersonNodeActions id={id} data={data} />}
-            <div className="mx-auto flex h-[130px] w-[158px] items-end justify-center overflow-hidden rounded-[18px] border-2 border-slate-700 bg-slate-100">
+            <div className="relative mx-auto flex h-[130px] w-[158px] items-end justify-center overflow-hidden rounded-[18px] border-2 border-slate-700 bg-slate-100">
                 <svg
                     aria-label="Person portrait placeholder"
                     viewBox="0 0 158 130"
-                    className="h-full w-full"
+                    className="absolute inset-0 h-full w-full"
                 >
-                    <circle cx="79" cy="48" r="27" fill="#e5e7eb" stroke="#334155" strokeWidth="5" />
+                    <circle
+                        cx="79"
+                        cy="48"
+                        r="27"
+                        fill="#e5e7eb"
+                        stroke="#334155"
+                        strokeWidth="5"
+                    />
                     <path
                         d="M31 130c4-43 20-57 48-57s44 14 48 57"
                         fill="#e5e7eb"
@@ -159,6 +170,15 @@ export function PersonNodeComponent({ id, data, selected }: NodeProps<PersonNode
                         strokeWidth="5"
                     />
                 </svg>
+                <img
+                    key={data.profilePictureUrl}
+                    src={data.profilePictureUrl}
+                    alt={`${data.label || "Person"} portrait`}
+                    className="relative h-full w-full object-cover"
+                    onError={(event) => {
+                        event.currentTarget.style.display = "none";
+                    }}
+                />
             </div>
             <input
                 className="nodrag mt-2 w-full border-0 bg-transparent text-center text-lg font-bold text-slate-900 outline-none"

@@ -23,8 +23,9 @@ function personToNode(person: Person): PersonNode {
         type: "person",
         data: {
             label: person.name,
-            birthLabel: person.birthDate?.getFullYear().toString(),
-            deathLabel: person.deathDate?.getFullYear().toString(),
+            birthLabel: person.birthDate?.getUTCFullYear().toString(),
+            deathLabel: person.deathDate?.getUTCFullYear().toString(),
+            profilePictureUrl: `${person.getProfilePictureUrl()}&v=${person.profilePictureVersion}`,
         },
         position: { x: person.x, y: person.y },
     };

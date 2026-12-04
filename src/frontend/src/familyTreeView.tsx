@@ -1,6 +1,6 @@
 // Author: Frederik Karl Heck, xheckfr00
 
-import { ComponentPropsWithRef, useCallback, useMemo, useState } from "react";
+import { ComponentPropsWithRef, useCallback, useEffect, useMemo, useState } from "react";
 
 import {
     applyEdgeChanges,
@@ -53,7 +53,8 @@ export function FamilyTreeView(
         onSave: () => Promise<void>;
         onLoad: () => Promise<void>;
         onSetDetailPerson: (person: Person | null) => void;
-        onShowDetail: () => void;
+        onShowDetail: (person?: Person) => void;
+        revision: number;
     },
 ) {
     const [initialGraph] = useState(() => createFamilyGraph(props.tree));
@@ -67,9 +68,20 @@ export function FamilyTreeView(
 
     const refreshGraph = useCallback(() => {
         const graph = createFamilyGraph(props.tree);
-        setNodes(graph.nodes);
+        setNodes((currentNodes) => {
+            const selectedIds = new Set(
+                currentNodes.filter((node) => node.selected).map((node) => node.id),
+            );
+            return graph.nodes.map((node) =>
+                selectedIds.has(node.id) ? { ...node, selected: true } : node
+            );
+        });
         setEdges(graph.edges);
     }, [props.tree]);
+
+    useEffect(() => {
+        if (props.revision > 0) refreshGraph();
+    }, [props.revision, refreshGraph]);
 
     const addPerson = useCallback((
         personId: string | null,
@@ -106,11 +118,19 @@ export function FamilyTreeView(
         if (!person) return;
 
         props.onSetDetailPerson(person);
-        props.onShowDetail();
+        props.onShowDetail(person);
     }, [props.tree, props.onSetDetailPerson, props.onShowDetail]);
 
     const flowNodes = useMemo(
-        () => createInteractiveNodes(nodes, props.tree, addPerson, removePerson, renamePerson, showDetail),
+        () =>
+            createInteractiveNodes(
+                nodes,
+                props.tree,
+                addPerson,
+                removePerson,
+                renamePerson,
+                showDetail,
+            ),
         [nodes, props.tree, addPerson, removePerson, renamePerson, showDetail],
     );
 
@@ -192,7 +212,7 @@ export function FamilyTreeView(
                 <ControlButton onClick={props.onSave}>Save</ControlButton>
                 <ControlButton onClick={onLoad}>Load</ControlButton>
                 {hasPeople && (
-                    <ControlButton onClick={props.onShowDetail}>
+                    <ControlButton onClick={() => props.onShowDetail()}>
                         Show Detail
                     </ControlButton>
                 )}

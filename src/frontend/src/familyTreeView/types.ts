@@ -10,6 +10,7 @@ export type PersonNodeData = {
     label: string;
     birthLabel?: string;
     deathLabel?: string;
+    profilePictureUrl: string;
     onAdd?: (id: string, direction: "above" | "below" | "left" | "right") => void;
     onRemove?: (id: string) => void;
     onRename?: (id: string, name: string) => void;

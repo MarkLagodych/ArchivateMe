@@ -54,6 +54,7 @@ export function FamilyTreeView(
         onLoad: () => Promise<void>;
         onSetDetailPerson: (person: Person | null) => void;
         onShowDetail: (person?: Person) => void;
+        onPersonUpdated: () => void;
         revision: number;
     },
 ) {
@@ -113,6 +114,35 @@ export function FamilyTreeView(
         );
     }, [props.tree]);
 
+    const setPersonDate = useCallback((
+        id: string,
+        field: "birthDate" | "deathDate",
+        value: string,
+    ): boolean => {
+        const person = props.tree.members[id];
+        if (!person) return false;
+
+        const nextBirthDate = field === "birthDate"
+            ? value
+            : person.birthDate?.toISOString().slice(0, 10) ?? "";
+        const nextDeathDate = field === "deathDate"
+            ? value
+            : person.deathDate?.toISOString().slice(0, 10) ?? "";
+        if (nextBirthDate && nextDeathDate && nextBirthDate > nextDeathDate) return false;
+
+        person[field] = value ? new Date(`${value}T00:00:00.000Z`) : null;
+        props.onPersonUpdated();
+        return true;
+    }, [props.tree, props.onPersonUpdated]);
+
+    const uploadProfile = useCallback(async (id: string, picture: File) => {
+        const person = props.tree.members[id];
+        if (!person) return;
+
+        await person.saveProfile(picture);
+        props.onPersonUpdated();
+    }, [props.tree, props.onPersonUpdated]);
+
     const showDetail = useCallback((id: string) => {
         const person = props.tree.members[id];
         if (!person) return;
@@ -129,9 +159,20 @@ export function FamilyTreeView(
                 addPerson,
                 removePerson,
                 renamePerson,
+                setPersonDate,
+                uploadProfile,
                 showDetail,
             ),
-        [nodes, props.tree, addPerson, removePerson, renamePerson, showDetail],
+        [
+            nodes,
+            props.tree,
+            addPerson,
+            removePerson,
+            renamePerson,
+            setPersonDate,
+            uploadProfile,
+            showDetail,
+        ],
     );
 
     const flowEdges = useMemo(

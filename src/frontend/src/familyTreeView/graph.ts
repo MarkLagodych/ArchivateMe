@@ -25,6 +25,8 @@ function personToNode(person: Person): PersonNode {
             label: person.name,
             birthLabel: person.birthDate?.getUTCFullYear().toString(),
             deathLabel: person.deathDate?.getUTCFullYear().toString(),
+            birthDateValue: person.birthDate?.toISOString().slice(0, 10) ?? "",
+            deathDateValue: person.deathDate?.toISOString().slice(0, 10) ?? "",
             profilePictureUrl: `${person.getProfilePictureUrl()}&v=${person.profilePictureVersion}`,
         },
         position: { x: person.x, y: person.y },
@@ -254,6 +256,8 @@ export function createInteractiveNodes(
     addPerson: NonNullable<PersonNodeData["onAdd"]>,
     removePerson: NonNullable<PersonNodeData["onRemove"]>,
     renamePerson: NonNullable<PersonNodeData["onRename"]>,
+    setPersonDate: NonNullable<PersonNodeData["onSetDate"]>,
+    uploadProfile: NonNullable<PersonNodeData["onUploadProfile"]>,
     showDetail: NonNullable<PersonNodeData["onShowDetail"]>,
 ): FamilyNode[] {
     return nodes.map((node) => {
@@ -268,6 +272,8 @@ export function createInteractiveNodes(
                 onAdd: addPerson,
                 onRemove: removePerson,
                 onRename: renamePerson,
+                onSetDate: setPersonDate,
+                onUploadProfile: uploadProfile,
                 onShowDetail: showDetail,
             },
         };

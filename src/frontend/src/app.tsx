@@ -69,6 +69,7 @@ export function App() {
                     onLoad={loadFamilyTree}
                     onSetDetailPerson={onSetDetailPerson}
                     onShowDetail={onShowDetail}
+                    onPersonUpdated={onPersonUpdated}
                     revision={treeRevision}
                 />
             </div>
@@ -78,7 +79,6 @@ export function App() {
                         key={detailPerson.id}
                         person={detailPerson}
                         onClose={() => setShowDetail(false)}
-                        onPersonUpdated={onPersonUpdated}
                     />
                 </div>
             )}

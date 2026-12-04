@@ -10,10 +10,14 @@ export type PersonNodeData = {
     label: string;
     birthLabel?: string;
     deathLabel?: string;
+    birthDateValue: string;
+    deathDateValue: string;
     profilePictureUrl: string;
     onAdd?: (id: string, direction: "above" | "below" | "left" | "right") => void;
     onRemove?: (id: string) => void;
     onRename?: (id: string, name: string) => void;
+    onSetDate?: (id: string, field: "birthDate" | "deathDate", value: string) => boolean;
+    onUploadProfile?: (id: string, picture: File) => Promise<void>;
     onShowDetail?: (id: string) => void;
     partnerName?: string;
 };

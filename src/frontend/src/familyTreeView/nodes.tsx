@@ -1,11 +1,13 @@
 // Author: Frederik Karl Heck, xheckfr00
 
-import { ComponentPropsWithRef } from "react";
+import { ComponentPropsWithRef, useEffect, useRef, useState } from "react";
 
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
     faArrowDown,
     faArrowUp,
+    faCalendarDays,
+    faCamera,
     faCircleInfo,
     faTrash,
     faUserPlus,
@@ -128,12 +130,51 @@ function PersonNodeHandles() {
 }
 
 export function PersonNodeComponent({ id, data, selected }: NodeProps<PersonNode>) {
+    const [editingDates, setEditingDates] = useState(false);
+    const [birthDate, setBirthDate] = useState(data.birthDateValue);
+    const [deathDate, setDeathDate] = useState(data.deathDateValue);
+    const [dateError, setDateError] = useState<string | null>(null);
+    const [profileError, setProfileError] = useState<string | null>(null);
+    const profileInputRef = useRef<HTMLInputElement>(null);
+
+    useEffect(() => {
+        setBirthDate(data.birthDateValue);
+        setDeathDate(data.deathDateValue);
+    }, [data.birthDateValue, data.deathDateValue]);
+
     const borderStyle = selected
         ? "border-2 border-sky-600 shadow-md"
         : "border border-slate-300 shadow-sm";
-    const lifetime = [data.birthLabel, data.deathLabel]
+    const lifetime = [birthDate.slice(0, 4), deathDate.slice(0, 4)]
         .filter(Boolean)
         .join(" – ");
+
+    const setDate = (field: "birthDate" | "deathDate", value: string) => {
+        const nextBirthDate = field === "birthDate" ? value : birthDate;
+        const nextDeathDate = field === "deathDate" ? value : deathDate;
+        const datesAreValid = !(
+            nextBirthDate && nextDeathDate && nextBirthDate > nextDeathDate
+        );
+        if (!datesAreValid || !data.onSetDate?.(id, field, value)) {
+            setDateError("Birth date cannot be later than death date.");
+            return;
+        }
+
+        setDateError(null);
+        if (field === "birthDate") setBirthDate(value);
+        else setDeathDate(value);
+    };
+
+    const uploadProfile = async (picture: File | undefined) => {
+        if (!picture) return;
+
+        setProfileError(null);
+        try {
+            await data.onUploadProfile?.(id, picture);
+        } catch (error) {
+            setProfileError(error instanceof Error ? error.message : "Upload failed");
+        }
+    };
 
     return (
         <div
@@ -179,6 +220,31 @@ export function PersonNodeComponent({ id, data, selected }: NodeProps<PersonNode
                         event.currentTarget.style.display = "none";
                     }}
                 />
+                <input
+                    ref={profileInputRef}
+                    className="hidden"
+                    type="file"
+                    accept="image/*"
+                    aria-label="Upload profile photo"
+                    onChange={(event) => {
+                        void uploadProfile(event.target.files?.[0]);
+                        event.currentTarget.value = "";
+                    }}
+                />
+                <button
+                    type="button"
+                    className="nodrag absolute bottom-2 left-2 flex h-8 w-8 items-center justify-center rounded-full border bg-white/95 text-sm shadow"
+                    title="Upload profile photo"
+                    aria-label="Upload profile photo"
+                    onClick={() => profileInputRef.current?.click()}
+                >
+                    <FontAwesomeIcon icon={faCamera} />
+                </button>
+                {profileError && (
+                    <span className="absolute bottom-2 left-12 right-2 rounded bg-red-50 px-1 text-xs text-red-700">
+                        {profileError}
+                    </span>
+                )}
             </div>
             <input
                 className="nodrag mt-2 w-full border-0 bg-transparent text-center text-lg font-bold text-slate-900 outline-none"
@@ -186,9 +252,39 @@ export function PersonNodeComponent({ id, data, selected }: NodeProps<PersonNode
                 value={data.label}
                 onChange={(event) => data.onRename?.(id, event.target.value)}
             />
-            {lifetime && (
-                <div className="mt-1 text-center text-sm font-semibold text-slate-600">
-                    {lifetime}
+            <button
+                type="button"
+                className="nodrag mt-1 flex w-full items-center justify-center gap-1 text-center text-sm font-semibold text-slate-600"
+                title="Edit life dates"
+                aria-expanded={editingDates}
+                onClick={() => setEditingDates((current) => !current)}
+            >
+                <span>{lifetime || "Add life dates"}</span>
+                <FontAwesomeIcon icon={faCalendarDays} />
+            </button>
+            {editingDates && (
+                <div className="nodrag nowheel absolute left-1/2 top-full z-30 mt-2 w-56 -translate-x-1/2 rounded border border-slate-200 bg-white p-3 text-left shadow-lg">
+                    <label className="mb-2 flex flex-col gap-1 text-xs text-slate-700">
+                        <span>Born</span>
+                        <input
+                            className="w-full rounded border bg-white px-2 py-1 text-sm"
+                            type="date"
+                            value={birthDate}
+                            max={deathDate || undefined}
+                            onChange={(event) => setDate("birthDate", event.target.value)}
+                        />
+                    </label>
+                    <label className="flex flex-col gap-1 text-xs text-slate-700">
+                        <span>Died</span>
+                        <input
+                            className="w-full rounded border bg-white px-2 py-1 text-sm"
+                            type="date"
+                            value={deathDate}
+                            min={birthDate || undefined}
+                            onChange={(event) => setDate("deathDate", event.target.value)}
+                        />
+                    </label>
+                    {dateError && <p className="mt-2 text-xs text-red-700">{dateError}</p>}
                 </div>
             )}
             <PersonNodeHandles />

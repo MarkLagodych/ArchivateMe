@@ -16,7 +16,7 @@ import {
 
 import { ContextMenu } from "radix-ui";
 
-import { openContextMenu } from "../utils.tsx";
+import { ContextMenuContent, ContextMenuItem, openContextMenu } from "../utils.tsx";
 
 import { Folder } from "../model/photoGallery.ts";
 
@@ -84,7 +84,7 @@ export function GalleryFolder(props: {
                     className={`relative w-20 h-20 min-w-20 min-h-20 m-1 flex flex-col items-center justify-center rounded-md cursor-pointer ${backgroundClass} ${borderClass} ${shadowClass}`}
                 >
                     <FontAwesomeIcon icon={faFolder} size="2x" />
-                    <span className="w-full min-w-0 break-words text-center line-clamp-2">
+                    <span className="w-full min-w-0 text-center text-sm/3 break-words line-clamp-3">
                         {props.folder.name}
                     </span>
 
@@ -104,22 +104,16 @@ export function GalleryFolder(props: {
             </ContextMenu.Trigger>
 
             <ContextMenu.Portal>
-                <ContextMenu.Content className="bg-white border border-gray-300 rounded-md shadow-lg">
-                    <ContextMenu.Item
-                        onSelect={props.onRename}
-                        className="p-2 rounded-md hover:bg-gray-200 active:bg-gray-400 cursor-pointer"
-                    >
+                <ContextMenuContent>
+                    <ContextMenuItem onSelect={props.onRename}>
                         <FontAwesomeIcon icon={faPen} />
                         Rename
-                    </ContextMenu.Item>
-                    <ContextMenu.Item
-                        onSelect={props.onDelete}
-                        className="p-2 text-red-500 rounded-md hover:bg-gray-200 active:bg-gray-400 cursor-pointer"
-                    >
+                    </ContextMenuItem>
+                    <ContextMenuItem onSelect={props.onDelete} className="text-red-500">
                         <FontAwesomeIcon icon={faTrashCan} />
                         Delete
-                    </ContextMenu.Item>
-                </ContextMenu.Content>
+                    </ContextMenuItem>
+                </ContextMenuContent>
             </ContextMenu.Portal>
         </ContextMenu.Root>
     );

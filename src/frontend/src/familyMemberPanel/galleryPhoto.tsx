@@ -11,7 +11,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { ContextMenu } from "radix-ui";
 
 import { Gallery, Photo } from "../model/photoGallery.ts";
-import { openContextMenu, Spinner } from "../utils.tsx";
+import { ContextMenuContent, ContextMenuItem, openContextMenu, Spinner } from "../utils.tsx";
 
 export function LoadingPhoto() {
     return (
@@ -75,15 +75,12 @@ export function GalleryPhoto(
                 </ContextMenu.Trigger>
 
                 <ContextMenu.Portal>
-                    <ContextMenu.Content className="bg-white border border-gray-300 rounded-md shadow-lg">
-                        <ContextMenu.Item
-                            onSelect={props.onDelete}
-                            className="p-2 text-red-500 rounded-md hover:bg-gray-200 active:bg-gray-400 cursor-pointer"
-                        >
+                    <ContextMenuContent>
+                        <ContextMenuItem onSelect={props.onDelete} className="text-red-500">
                             <FontAwesomeIcon icon={faTrashCan} />
                             Delete
-                        </ContextMenu.Item>
-                    </ContextMenu.Content>
+                        </ContextMenuItem>
+                    </ContextMenuContent>
                 </ContextMenu.Portal>
             </ContextMenu.Root>
         </div>

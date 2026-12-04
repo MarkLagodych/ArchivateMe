@@ -1,5 +1,7 @@
 // Author: Mark Lagodych, xlagodm00
 
+import { ContextMenu } from "radix-ui";
+
 /**
  * Useful to open a context menu for the given `trigger` element from a click event
  * that occurred elsewhere.
@@ -24,6 +26,31 @@ export function openContextMenu(
             clientX: e.clientX,
             clientY: e.clientY,
         }),
+    );
+}
+
+export function ContextMenuContent(props: { children: React.ReactNode }) {
+    return (
+        <ContextMenu.Content className="bg-white border border-gray-300 rounded-md shadow-lg">
+            {props.children}
+        </ContextMenu.Content>
+    );
+}
+
+export function ContextMenuItem(props: {
+    children: React.ReactNode;
+    className?: string;
+    onSelect: () => void;
+}) {
+    const className = props.className ?? "";
+
+    return (
+        <ContextMenu.Item
+            className={`p-2 rounded-md hover:bg-gray-200 active:bg-gray-400 cursor-pointer ${className}`}
+            onSelect={props.onSelect}
+        >
+            {props.children}
+        </ContextMenu.Item>
     );
 }
 

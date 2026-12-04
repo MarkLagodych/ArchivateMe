@@ -5,7 +5,7 @@ import { use, useState } from "react";
 import { move } from "@dnd-kit/helpers";
 import { DragDropProvider, DragEndEvent } from "@dnd-kit/react";
 
-import { AddGalleryFolderButton, GalleryFolder } from "./galleryFolder.tsx";
+import { AddGalleryFolderButton, GalleryFolder, getFolderIdFromDndId } from "./galleryFolder.tsx";
 import { GalleryPhoto, LoadingPhoto } from "./galleryPhoto.tsx";
 
 import { isSupportedImageFile } from "../model/imageUtils.ts";
@@ -73,7 +73,7 @@ async function moveToFolder(
     updatePhotos: (photos: Photo[]) => Promise<void>,
     saveGallery: (gallery: Gallery) => Promise<void>,
 ) {
-    const folderId = parseInt(targetId.split("_")[1]);
+    const folderId = getFolderIdFromDndId(targetId);
 
     if (folderId === currentFolderId) {
         return;

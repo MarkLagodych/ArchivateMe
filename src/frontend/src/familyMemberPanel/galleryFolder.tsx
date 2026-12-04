@@ -20,6 +20,14 @@ import { ContextMenuContent, ContextMenuItem, openContextMenu } from "../utils.t
 
 import { Folder } from "../model/photoGallery.ts";
 
+function makeDndFolderId(idClass: string, folder: Folder): string {
+    return `${idClass}:${folder.id}`;
+}
+
+export function getFolderIdFromDndId(dndId: string): number {
+    return parseInt(dndId.split(":")[1]);
+}
+
 export function AddGalleryFolderButton(props: { onClick: () => void }) {
     return (
         <div
@@ -43,7 +51,7 @@ export function GalleryFolder(props: {
     const [element, setElement] = useState<HTMLElement | null>(null);
 
     const { isDragging, isDropping } = useSortable({
-        id: "folder_sortable_" + props.folder.id,
+        id: makeDndFolderId("folder_sortable", props.folder),
         index: props.index,
         element,
         type: "folder",
@@ -51,7 +59,7 @@ export function GalleryFolder(props: {
     });
 
     const { isDropTarget } = useDroppable({
-        id: "folder_droppable_" + props.folder.id,
+        id: makeDndFolderId("folder_droppable", props.folder),
         element,
         type: "folder",
         accept: ["photo"],

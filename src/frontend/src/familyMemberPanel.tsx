@@ -7,7 +7,7 @@ import { ErrorBoundary } from "react-error-boundary";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faXmark } from "@fortawesome/free-solid-svg-icons";
 
-import { Spinner } from "./spinner.tsx";
+import { Spinner } from "./utils.tsx";
 
 import { GalleryView } from "./familyMemberPanel/gallery.tsx";
 

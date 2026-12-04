@@ -1,24 +1,15 @@
-import { use, useRef, useState } from "react";
+// Author: Mark Lagodych, xlagodm00
 
-import { DragDropProvider, DragEndEvent, useDragOperation, useDroppable } from "@dnd-kit/react";
-import { useSortable } from "@dnd-kit/react/sortable";
+import { use, useState } from "react";
+
 import { move } from "@dnd-kit/helpers";
+import { DragDropProvider, DragEndEvent } from "@dnd-kit/react";
 
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import {
-    faEllipsisVertical,
-    faFolder,
-    faPen,
-    faPlus,
-    faTrashCan,
-} from "@fortawesome/free-solid-svg-icons";
+import { AddGalleryFolderButton, GalleryFolder } from "./galleryFolder.tsx";
+import { GalleryPhoto, LoadingPhoto } from "./galleryPhoto.tsx";
 
-import { ContextMenu } from "radix-ui";
-
-import { Spinner } from "../spinner.tsx";
-
-import { Folder, Gallery, Photo } from "../model/photoGallery.ts";
 import { isSupportedImageFile } from "../model/imageUtils.ts";
+import { Folder, Gallery, Photo } from "../model/photoGallery.ts";
 
 async function saveGallery(gallery: Gallery) {
     try {
@@ -112,23 +103,6 @@ async function moveToFolder(
     // Add the photo to the target folder
     targetFolder.photos.unshift(photoToMove);
     await saveGallery(gallery);
-}
-
-function openContextMenu(e: React.MouseEvent<HTMLButtonElement>, trigger: HTMLElement | null) {
-    e.stopPropagation();
-
-    if (!trigger) {
-        return;
-    }
-
-    trigger.dispatchEvent(
-        new MouseEvent("contextmenu", {
-            bubbles: true,
-            cancelable: true,
-            clientX: e.clientX,
-            clientY: e.clientY,
-        }),
-    );
 }
 
 export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
@@ -338,188 +312,6 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
                     )}
                 </div>
             </DragDropProvider>
-        </div>
-    );
-}
-
-function AddGalleryFolderButton(props: { onClick: () => void }) {
-    return (
-        <div
-            className="w-14 h-20 min-w-14 m-1 flex flex-col items-center justify-center rounded-md bg-white hover:bg-gray-200 active:bg-gray-300 border border-gray-300 cursor-pointer"
-            onClick={props.onClick}
-        >
-            <FontAwesomeIcon icon={faPlus} size="2x" />
-            <span>Add</span>
-        </div>
-    );
-}
-
-function GalleryFolder(props: {
-    folder: Folder;
-    index: number;
-    isSelected: boolean;
-    onSelect: () => void;
-    onRename: () => Promise<void>;
-    onDelete: () => Promise<void>;
-}) {
-    const [element, setElement] = useState<HTMLElement | null>(null);
-
-    const { isDragging, isDropping } = useSortable({
-        id: "folder_sortable_" + props.folder.id,
-        index: props.index,
-        element,
-        type: "folder",
-        accept: ["folder"],
-    });
-
-    const { isDropTarget } = useDroppable({
-        id: "folder_droppable_" + props.folder.id,
-        element,
-        type: "folder",
-        accept: ["photo"],
-    });
-    const { source } = useDragOperation();
-
-    const menuTriggerRef = useRef<HTMLElement | null>(null);
-
-    const shadowClass = isDragging ? "shadow-2xl shadow-slate-900" : "";
-    const isPhotoBeingDragged = source?.type === "photo";
-
-    const backgroundClass = props.isSelected
-        ? "bg-blue-100"
-        : "bg-white hover:bg-gray-100 active:bg-gray-200";
-
-    const borderClass = isDropTarget
-        ? "border-4 border-blue-500"
-        : isPhotoBeingDragged
-        ? "border-2 border-blue-300 border-dashed"
-        : props.isSelected
-        ? "border-2 border-blue-500"
-        : "border border-gray-300";
-
-    return (
-        <ContextMenu.Root>
-            <ContextMenu.Trigger ref={menuTriggerRef} asChild>
-                <div
-                    ref={setElement}
-                    onClick={props.onSelect}
-                    className={`relative w-20 h-20 min-w-20 min-h-20 m-1 flex flex-col items-center justify-center rounded-md cursor-pointer ${backgroundClass} ${borderClass} ${shadowClass}`}
-                >
-                    <FontAwesomeIcon icon={faFolder} size="2x" />
-                    <span className="w-full min-w-0 break-words text-center line-clamp-2">
-                        {props.folder.name}
-                    </span>
-
-                    {!isDragging && !isDropping && (
-                        <button
-                            type="button"
-                            onClick={(e) => openContextMenu(e, menuTriggerRef.current)}
-                            className="absolute top-0 right-0 w-6 h-6 rounded-md hover:bg-slate-300/70 active:bg-slate-400/70"
-                        >
-                            <FontAwesomeIcon
-                                icon={faEllipsisVertical}
-                                className="text-gray-600"
-                            />
-                        </button>
-                    )}
-                </div>
-            </ContextMenu.Trigger>
-
-            <ContextMenu.Portal>
-                <ContextMenu.Content className="bg-white border border-gray-300 rounded-md shadow-lg">
-                    <ContextMenu.Item
-                        onSelect={props.onRename}
-                        className="p-2 rounded-md hover:bg-gray-200 active:bg-gray-400 cursor-pointer"
-                    >
-                        <FontAwesomeIcon icon={faPen} />
-                        Rename
-                    </ContextMenu.Item>
-                    <ContextMenu.Item
-                        onSelect={props.onDelete}
-                        className="p-2 text-red-500 rounded-md hover:bg-gray-200 active:bg-gray-400 cursor-pointer"
-                    >
-                        <FontAwesomeIcon icon={faTrashCan} />
-                        Delete
-                    </ContextMenu.Item>
-                </ContextMenu.Content>
-            </ContextMenu.Portal>
-        </ContextMenu.Root>
-    );
-}
-
-function LoadingPhoto() {
-    return (
-        <div className="w-32 h-32 flex items-center justify-center bg-gray-200 rounded-md m-1">
-            <Spinner />
-        </div>
-    );
-}
-
-function GalleryPhoto(
-    props: {
-        gallery: Gallery;
-        photo: Photo;
-        index: number;
-        onDelete: () => Promise<void>;
-    },
-) {
-    const [element, setElement] = useState<HTMLElement | null>(null);
-    const { isDragging, isDropping } = useSortable({
-        id: props.photo.id,
-        index: props.index,
-        element,
-        type: "photo",
-        accept: ["photo"],
-    });
-    const { source, target } = useDragOperation();
-
-    const shadowClass = isDragging ? "shadow-2xl shadow-slate-900" : "";
-    const shrinkClass = isDragging && source?.id === props.photo.id &&
-            String(target?.id ?? "").startsWith("folder_")
-        ? "scale-50"
-        : "";
-
-    const menuTriggerRef = useRef<HTMLElement | null>(null);
-
-    // TODO add image preview
-    return (
-        <div ref={setElement} className="relative">
-            <ContextMenu.Root>
-                <ContextMenu.Trigger ref={menuTriggerRef}>
-                    <img
-                        key={props.photo.id}
-                        src={props.gallery.getPhotoUrl(props.photo)}
-                        alt={props.photo.description}
-                        draggable={false}
-                        className={`w-32 h-32 object-cover m-1 rounded-md cursor-pointer transition-transform duration-150 ${shadowClass} ${shrinkClass}`}
-                    />
-
-                    {!isDragging && !isDropping && (
-                        <button
-                            type="button"
-                            onClick={(e) => openContextMenu(e, menuTriggerRef.current)}
-                            className="absolute top-1 right-1 w-6 h-6 rounded-md hover:bg-slate-300/70 active:bg-slate-400/70"
-                        >
-                            <FontAwesomeIcon
-                                icon={faEllipsisVertical}
-                                className="text-white drop-shadow-sm drop-shadow-slate-900"
-                            />
-                        </button>
-                    )}
-                </ContextMenu.Trigger>
-
-                <ContextMenu.Portal>
-                    <ContextMenu.Content className="bg-white border border-gray-300 rounded-md shadow-lg">
-                        <ContextMenu.Item
-                            onSelect={props.onDelete}
-                            className="p-2 text-red-500 rounded-md hover:bg-gray-200 active:bg-gray-400 cursor-pointer"
-                        >
-                            <FontAwesomeIcon icon={faTrashCan} />
-                            Delete
-                        </ContextMenu.Item>
-                    </ContextMenu.Content>
-                </ContextMenu.Portal>
-            </ContextMenu.Root>
         </div>
     );
 }

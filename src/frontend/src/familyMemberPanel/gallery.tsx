@@ -139,11 +139,6 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
     const currentFolder = gallery.folders.find((folder) => folder.id === currentFolderId) ??
         gallery.folders[0];
 
-    function selectFolder(folder: Folder) {
-        setCurrentFolderId(folder.id);
-        setPhotos(folder.photos);
-    }
-
     const [folders, setFolders] = useState(gallery.folders);
 
     const [photos, setPhotos] = useState(currentFolder.photos);
@@ -151,6 +146,11 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
     const [loadingPhotoCount, setLoadingPhotoCount] = useState(0);
 
     const [isDragging, setIsDragging] = useState(false);
+
+    function selectFolder(folder: Folder) {
+        setCurrentFolderId(folder.id);
+        setPhotos(folder.photos);
+    }
 
     async function updatePhotos(photos: Photo[]): Promise<void> {
         currentFolder.photos = photos;
@@ -205,16 +205,15 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
         }
     }
 
-    async function onImageDragEnd(event: DragEndEvent): Promise<void> {
-        if (event.canceled || event.operation.target === null || event.operation.source === null) {
+    async function onDragEnd(event: DragEndEvent): Promise<void> {
+        const { canceled, target, source } = event.operation;
+
+        if (canceled || target === null || source === null) {
             return;
         }
 
-        const sourceId = String(event.operation.source.id);
-        const targetId = String(event.operation.target.id);
-
-        if (sourceId.startsWith("folder_")) {
-            if (targetId.startsWith("folder_")) {
+        if (source.type === "folder") {
+            if (target.type === "folder") {
                 const reorderedFolders = move(
                     folders.map((folder) => ({ id: `folder_${folder.id}`, folder })),
                     event,
@@ -227,10 +226,10 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
         }
 
         // If dragging a photo onto a folder, move the photo to that folder
-        if (!sourceId.startsWith("folder_") && targetId.startsWith("folder_")) {
+        if (source.type === "photo" && target.type === "folder") {
             await moveToFolder(
-                sourceId,
-                targetId,
+                source.id as string,
+                target.id as string,
                 currentFolderId,
                 photos,
                 gallery,
@@ -295,7 +294,7 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
 
     return (
         <div className="w-full h-full flex flex-col">
-            <DragDropProvider onDragEnd={onImageDragEnd}>
+            <DragDropProvider onDragEnd={onDragEnd}>
                 <div className="min-h-24 flex flex-row overflow-x-scroll">
                     <AddGalleryFolderButton onClick={addFolder} />
 
@@ -366,7 +365,7 @@ function GalleryFolder(props: {
     const [element, setElement] = useState<HTMLElement | null>(null);
 
     const { isDragging, isDropping } = useSortable({
-        id: "folder_" + props.folder.id,
+        id: "folder_sortable_" + props.folder.id,
         index: props.index,
         element,
         type: "folder",
@@ -374,8 +373,9 @@ function GalleryFolder(props: {
     });
 
     const { isDropTarget } = useDroppable({
-        id: "folder_" + props.folder.id,
+        id: "folder_droppable_" + props.folder.id,
         element,
+        type: "folder",
         accept: ["photo"],
     });
     const { source } = useDragOperation();

@@ -67,13 +67,13 @@ export function GalleryFolder(props: {
         ? "bg-blue-100"
         : "bg-white hover:bg-gray-100 active:bg-gray-200";
 
-    const borderClass = isDropTarget
-        ? "border-4 border-blue-500"
+    const outlineClass = isDropTarget
+        ? "outline-4 outline-blue-500"
         : isPhotoBeingDragged
-        ? "border-2 border-blue-300 border-dashed"
+        ? "outline-2 outline-blue-300 outline-dashed"
         : props.isSelected
-        ? "border-2 border-blue-500"
-        : "border border-gray-300";
+        ? "outline-2 outline-blue-500"
+        : "";
 
     return (
         <ContextMenu.Root>
@@ -81,7 +81,7 @@ export function GalleryFolder(props: {
                 <div
                     ref={setElement}
                     onClick={props.onSelect}
-                    className={`relative w-20 h-20 min-w-20 min-h-20 m-1 flex flex-col items-center justify-center rounded-md cursor-pointer ${backgroundClass} ${borderClass} ${shadowClass}`}
+                    className={`relative w-20 h-20 min-w-20 min-h-20 m-1 flex flex-col items-center justify-center rounded-md cursor-pointer border border-gray-300 ${backgroundClass} ${outlineClass} ${shadowClass}`}
                 >
                     <FontAwesomeIcon icon={faFolder} size="2x" />
                     <span className="w-full min-w-0 text-center text-sm/3 break-words line-clamp-3">

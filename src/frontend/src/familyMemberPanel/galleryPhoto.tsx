@@ -26,6 +26,7 @@ export function GalleryPhoto(
         gallery: Gallery;
         photo: Photo;
         index: number;
+        onView: () => void;
         onDelete: () => Promise<void>;
     },
 ) {
@@ -47,7 +48,6 @@ export function GalleryPhoto(
 
     const menuTriggerRef = useRef<HTMLElement | null>(null);
 
-    // TODO add image preview
     return (
         <div ref={setElement} className="relative">
             <ContextMenu.Root>
@@ -57,6 +57,7 @@ export function GalleryPhoto(
                         src={props.gallery.getPhotoUrl(props.photo)}
                         alt={props.photo.description}
                         draggable={false}
+                        onClick={props.onView}
                         className={`w-32 h-32 object-cover m-1 rounded-md cursor-pointer transition-transform duration-150 ${shadowClass} ${shrinkClass}`}
                     />
 

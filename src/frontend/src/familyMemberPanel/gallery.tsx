@@ -7,6 +7,7 @@ import { DragDropProvider, DragEndEvent } from "@dnd-kit/react";
 
 import { AddGalleryFolderButton, GalleryFolder, getFolderIdFromDndId } from "./galleryFolder.tsx";
 import { GalleryPhoto, LoadingPhoto } from "./galleryPhoto.tsx";
+import { PhotoViewer } from "./photoViewer.tsx";
 
 import { isSupportedImageFile } from "../model/imageUtils.ts";
 import { Folder, Gallery, Photo } from "../model/photoGallery.ts";
@@ -120,6 +121,8 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
     const [loadingPhotoCount, setLoadingPhotoCount] = useState(0);
 
     const [isDragging, setIsDragging] = useState(false);
+
+    const [selectedPhoto, setSelectedPhoto] = useState<Photo | null>(null);
 
     function selectFolder(folder: Folder) {
         setCurrentFolderId(folder.id);
@@ -264,54 +267,69 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
         await updateFolders([...folders, folder]);
     }
 
+    function onShowPreview(photo: Photo) {
+        setSelectedPhoto(photo);
+    }
+
     const draggingBorderClass = isDragging ? "border-4 border-blue-500 border-dashed" : "";
 
     return (
-        <div className="w-full h-full flex flex-col">
-            <DragDropProvider onDragEnd={onDragEnd}>
-                <div className="min-h-24 flex flex-row overflow-x-scroll">
-                    <AddGalleryFolderButton onClick={addFolder} />
+        <>
+            <div className="w-full h-full flex flex-col">
+                <DragDropProvider onDragEnd={onDragEnd}>
+                    <div className="min-h-24 flex flex-row overflow-x-scroll">
+                        <AddGalleryFolderButton onClick={addFolder} />
 
-                    {folders.map((folder, index) => (
-                        <GalleryFolder
-                            key={folder.id}
-                            folder={folder}
-                            index={index}
-                            isSelected={folder.id === currentFolderId}
-                            onSelect={() => selectFolder(folder)}
-                            onRename={() => renameFolder(folder)}
-                            onDelete={() => deleteFolder(folder)}
-                        />
-                    ))}
-                </div>
+                        {folders.map((folder, index) => (
+                            <GalleryFolder
+                                key={folder.id}
+                                folder={folder}
+                                index={index}
+                                isSelected={folder.id === currentFolderId}
+                                onSelect={() => selectFolder(folder)}
+                                onRename={() => renameFolder(folder)}
+                                onDelete={() => deleteFolder(folder)}
+                            />
+                        ))}
+                    </div>
 
-                <div
-                    onDragOver={onFileDragOver}
-                    onDragLeave={onFileDragLeave}
-                    onDrop={onFileDrop}
-                    className={`min-h-0 flex-auto flex flex-wrap content-start overflow-y-scroll ${draggingBorderClass}`}
-                >
-                    {Array.from({ length: loadingPhotoCount }).map((_, i) => (
-                        <LoadingPhoto key={i} />
-                    ))}
+                    <div
+                        onDragOver={onFileDragOver}
+                        onDragLeave={onFileDragLeave}
+                        onDrop={onFileDrop}
+                        className={`min-h-0 flex-auto flex flex-wrap content-start overflow-y-scroll ${draggingBorderClass}`}
+                    >
+                        {Array.from({ length: loadingPhotoCount }).map((_, i) => (
+                            <LoadingPhoto key={i} />
+                        ))}
 
-                    {photos.map((photo, index) => (
-                        <GalleryPhoto
-                            key={photo.id}
-                            gallery={gallery}
-                            photo={photo}
-                            index={index}
-                            onDelete={() => onDelete(index)}
-                        />
-                    ))}
+                        {photos.map((photo, index) => (
+                            <GalleryPhoto
+                                key={photo.id}
+                                gallery={gallery}
+                                photo={photo}
+                                index={index}
+                                onView={() => onShowPreview(photo)}
+                                onDelete={() => onDelete(index)}
+                            />
+                        ))}
 
-                    {photos.length === 0 && loadingPhotoCount === 0 && (
-                        <div className="w-full h-full min-h-0 flex-auto flex items-center justify-center text-gray-500">
-                            No images yet. Drop them here.
-                        </div>
-                    )}
-                </div>
-            </DragDropProvider>
-        </div>
+                        {photos.length === 0 && loadingPhotoCount === 0 && (
+                            <div className="w-full h-full min-h-0 flex-auto flex items-center justify-center text-gray-500">
+                                No images yet. Drop them here.
+                            </div>
+                        )}
+                    </div>
+                </DragDropProvider>
+            </div>
+
+            {selectedPhoto && (
+                <PhotoViewer
+                    gallery={gallery}
+                    photo={selectedPhoto}
+                    onClose={() => setSelectedPhoto(null)}
+                />
+            )}
+        </>
     );
 }

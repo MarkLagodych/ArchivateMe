@@ -37,20 +37,20 @@ function PersonNodeActions({ id, data }: { id: string; data: PersonNodeData }) {
     return (
         <>
             <HandleButton
-                className="left-1/2 -top-12 -translate-x-1/2"
+                className="left-1/2 -top-8 -translate-x-1/2"
                 title="Add parent above"
                 onClick={() => data.onAdd?.(id, "above")}
             >
                 <FontAwesomeIcon icon={faArrowUp} />
             </HandleButton>
             <HandleButton
-                className="bottom-[-48px] left-1/2 -translate-x-1/2"
+                className="bottom-[-32px] left-1/2 -translate-x-1/2"
                 title={childTitle}
                 onClick={() => data.onAdd?.(id, "below")}
             >
                 <FontAwesomeIcon icon={faArrowDown} />
             </HandleButton>
-            <div className="nodrag absolute -right-14 top-1/2 z-10 flex -translate-y-1/2 flex-col gap-2">
+            <div className="nodrag absolute -right-10 top-1/2 z-10 flex -translate-y-1/2 flex-col gap-2">
                 <button
                     type="button"
                     className="flex h-8 w-8 items-center justify-center rounded-full border bg-white text-sm shadow disabled:cursor-not-allowed disabled:opacity-50"
@@ -160,7 +160,7 @@ export function PersonNodeComponent({ id, data, selected }: NodeProps<PersonNode
     }, [editingDates]);
 
     const borderStyle = selected
-        ? "border-2 border-sky-600 shadow-md"
+        ? "border border-slate-300 outline outline-2 outline-sky-600 shadow-md"
         : "border border-slate-300 shadow-sm";
     const lifetime = [birthDate.slice(0, 4), deathDate.slice(0, 4)]
         .filter(Boolean)

@@ -61,13 +61,11 @@ export function FamilyTreeView(
     props: {
         tree: FamilyTree;
         history: FamilyTreeHistory;
+        treeRevision: number;
         onSave: () => Promise<void>;
         onSetDetailPerson: (person: Person | null) => void;
         onShowDetail: (person?: Person) => void;
-        onTreeRestored: () => void;
         onHistoryChange: () => void;
-        canUndo: boolean;
-        canRedo: boolean;
     },
 ) {
     const {
@@ -76,15 +74,13 @@ export function FamilyTreeView(
         onSave,
         onSetDetailPerson,
         onShowDetail,
-        onTreeRestored,
         onHistoryChange,
+        treeRevision,
     } = props;
     const [initialGraph] = useState(() => createFamilyGraph(tree));
     const [nodes, setNodes] = useState<FamilyNode[]>(initialGraph.nodes);
     const [edges, setEdges] = useState<Edge[]>(initialGraph.edges);
     const [isLoading, setIsLoading] = useState(true);
-    const [isHistorySaving, setIsHistorySaving] = useState(false);
-    const [historyError, setHistoryError] = useState<string | null>(null);
     const nodeTypes = useMemo(
         () => ({ person: PersonNodeComponent, union: UnionNodeComponent }),
         [],
@@ -111,6 +107,10 @@ export function FamilyTreeView(
         });
         setEdges(graph.edges);
     }, [tree]);
+
+    useEffect(() => {
+        if (treeRevision > 0) refreshGraph();
+    }, [treeRevision, refreshGraph]);
 
     const addPerson = useCallback((
         personId: string | null,
@@ -220,59 +220,6 @@ export function FamilyTreeView(
         () => getFamilyEdgeLayout(flowNodes, edges),
         [flowNodes, edges],
     );
-
-    const applyHistory = useCallback(async (direction: "undo" | "redo") => {
-        if (isHistorySaving) return;
-
-        const restored = direction === "undo" ? history.undo() : history.redo();
-        if (!restored) return;
-
-        onHistoryChange();
-        setHistoryError(null);
-        refreshGraph();
-        onTreeRestored();
-        setIsHistorySaving(true);
-        try {
-            await onSave();
-        } catch (error) {
-            console.error(`Failed to autosave after ${direction}:`, error);
-            setHistoryError(`Autosave failed after ${direction}.`);
-        } finally {
-            setIsHistorySaving(false);
-        }
-    }, [
-        isHistorySaving,
-        history,
-        onSave,
-        onTreeRestored,
-        onHistoryChange,
-        refreshGraph,
-    ]);
-
-    useEffect(() => {
-        const handleKeyDown = (event: KeyboardEvent) => {
-            if (!(event.ctrlKey || event.metaKey)) return;
-            const target = event.target;
-            if (
-                target instanceof HTMLElement &&
-                (target.isContentEditable || target.matches("input, textarea, select"))
-            ) {
-                return;
-            }
-
-            const key = event.key.toLowerCase();
-            if (key === "z") {
-                event.preventDefault();
-                void applyHistory(event.shiftKey ? "redo" : "undo");
-            } else if (key === "y") {
-                event.preventDefault();
-                void applyHistory("redo");
-            }
-        };
-
-        window.addEventListener("keydown", handleKeyDown);
-        return () => window.removeEventListener("keydown", handleKeyDown);
-    }, [applyHistory]);
 
     const onNodesChange = useCallback((changes: NodeChange[]) => {
         const isHistoryChange = changes.some((change) =>
@@ -384,39 +331,6 @@ export function FamilyTreeView(
                 <Background />
                 <Controls />
                 <MiniMap />
-                <Panel position="top-right">
-                    <div className="flex flex-col items-end gap-1">
-                        <div className="rounded bg-white/90 p-1 shadow">
-                            <ControlButton
-                                disabled={!props.canUndo || isHistorySaving}
-                                title="Undo (Ctrl+Z / Cmd+Z)"
-                                onClick={() => void applyHistory("undo")}
-                            >
-                                Undo
-                            </ControlButton>
-                            <ControlButton
-                                disabled={!props.canRedo || isHistorySaving}
-                                title="Redo (Ctrl+Y / Cmd+Shift+Z)"
-                                onClick={() => void applyHistory("redo")}
-                            >
-                                Redo
-                            </ControlButton>
-                        </div>
-                        {isHistorySaving && (
-                            <span className="rounded bg-white/90 px-2 py-1 text-sm shadow">
-                                Saving history change...
-                            </span>
-                        )}
-                        {historyError && (
-                            <span
-                                className="rounded bg-red-50 px-2 py-1 text-sm text-red-700 shadow"
-                                role="alert"
-                            >
-                                {historyError}
-                            </span>
-                        )}
-                    </div>
-                </Panel>
                 {isLoading && (
                     <Panel
                         position="top-center"

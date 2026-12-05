@@ -4,12 +4,17 @@ import { useCallback, useState } from "react";
 
 import { FamilyTree, Person } from "./model/familyTree.ts";
 import { FamilyTreeHistory } from "./familyTreeView/familyTreeHistory.ts";
+import { useFamilyTreeHistoryControls } from "./familyTreeView/useFamilyTreeHistoryControls.ts";
 
 import { FamilyTreeView } from "./familyTreeView.tsx";
 import { FamilyMemberPanel } from "./familyMemberPanel.tsx";
 
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faCheck } from "@fortawesome/free-solid-svg-icons";
+import {
+    faCheck,
+    faRotateLeft,
+    faRotateRight,
+} from "@fortawesome/free-solid-svg-icons";
 
 const familyTree = new FamilyTree();
 const familyTreeHistory = new FamilyTreeHistory(familyTree);
@@ -92,8 +97,6 @@ export function App() {
     const [showDetail, setShowDetail] = useState(false);
     const [detailPerson, setDetailPerson] = useState<Person | null>(null);
     const [treeRevision, setTreeRevision] = useState(0);
-    const [canUndo, setCanUndo] = useState(false);
-    const [canRedo, setCanRedo] = useState(false);
     const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
     const saveEntity = useCallback(
         (id: string, onSave: () => Promise<void>) =>
@@ -105,11 +108,6 @@ export function App() {
         [saveEntity],
     );
 
-    const onHistoryChange = useCallback(() => {
-        setCanUndo(familyTreeHistory.canUndo);
-        setCanRedo(familyTreeHistory.canRedo);
-    }, []);
-
     const onTreeRestored = useCallback(() => {
         const restoredPerson = detailPerson
             ? familyTree.members[detailPerson.id] ?? null
@@ -118,6 +116,19 @@ export function App() {
         if (detailPerson && !restoredPerson) setShowDetail(false);
         setTreeRevision((revision) => revision + 1);
     }, [detailPerson]);
+
+    const {
+        applyHistory,
+        canRedo,
+        canUndo,
+        historyError,
+        isHistorySaving,
+        onHistoryChange,
+    } = useFamilyTreeHistoryControls(
+        familyTreeHistory,
+        onTreeRestored,
+        saveFamilyTreeOnChange,
+    );
 
     const onDescriptionChange = useCallback((description: string) => {
         if (!detailPerson) return;
@@ -156,23 +167,50 @@ export function App() {
                 <FamilyTreeView
                     tree={familyTree}
                     history={familyTreeHistory}
+                    treeRevision={treeRevision}
                     onSave={saveFamilyTreeOnChange}
                     onSetDetailPerson={onSetDetailPerson}
                     onShowDetail={onShowDetail}
-                    onTreeRestored={onTreeRestored}
                     onHistoryChange={onHistoryChange}
-                    canUndo={canUndo}
-                    canRedo={canRedo}
                 />
             </div>
-            <div className="fixed left-0 top-0 p-2 bg-white shadow-md select-none">
-                {saveStatus === "saved" && (
-                    <span className="text-green-500">
-                        <FontAwesomeIcon icon={faCheck} />
-                        Saved
+            <div className="fixed left-0 top-0 z-10 flex items-center gap-2 rounded-br bg-white p-2 shadow-md select-none">
+                <span className="min-w-16">
+                    {saveStatus === "saved" && (
+                        <span className="text-green-600">
+                            <FontAwesomeIcon icon={faCheck} className="mr-1" />
+                            Saved
+                        </span>
+                    )}
+                    {saveStatus === "saving" && (
+                        <span className="text-gray-700">Saving...</span>
+                    )}
+                </span>
+                <button
+                    type="button"
+                    className="rounded p-1 text-gray-700 hover:bg-gray-200 disabled:cursor-not-allowed disabled:opacity-40"
+                    aria-label="Undo"
+                    title="Undo (Ctrl+Z / Cmd+Z)"
+                    disabled={!canUndo || isHistorySaving}
+                    onClick={() => void applyHistory("undo")}
+                >
+                    <FontAwesomeIcon icon={faRotateLeft} />
+                </button>
+                <button
+                    type="button"
+                    className="rounded p-1 text-gray-700 hover:bg-gray-200 disabled:cursor-not-allowed disabled:opacity-40"
+                    aria-label="Redo"
+                    title="Redo (Ctrl+Y / Cmd+Shift+Z)"
+                    disabled={!canRedo || isHistorySaving}
+                    onClick={() => void applyHistory("redo")}
+                >
+                    <FontAwesomeIcon icon={faRotateRight} />
+                </button>
+                {historyError && (
+                    <span className="text-sm text-red-700" role="alert">
+                        {historyError}
                     </span>
                 )}
-                {saveStatus === "saving" && <span className="text-gray-700">Saving...</span>}
             </div>
             {showDetail && detailPerson && (
                 <div className="fixed right-0 w-md max-w-dvw h-dvh">

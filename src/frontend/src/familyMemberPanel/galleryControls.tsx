@@ -29,44 +29,27 @@ export function getFolderIdFromDndId(dndId: string): number {
     return parseInt(dndId.split(":")[1]);
 }
 
-function GalleryControlBox({ className, ...props }: React.ComponentProps<"div">) {
-    return (
-        <div
-            {...props}
-            className={`m-1 h-20 min-h-20 flex flex-col items-center justify-center rounded-md border border-gray-300 cursor-pointer ${className}`}
-        />
-    );
-}
-
-function GalleryControlLabel({ children }: { children: React.ReactNode }) {
-    return (
-        <span className="w-full min-w-0 text-center text-sm/3 break-words line-clamp-3">
-            {children}
-        </span>
-    );
-}
-
 export function AddGalleryFolderButton(props: { onClick: () => void }) {
     return (
-        <GalleryControlBox
-            className="w-14 min-w-14 bg-white hover:bg-gray-200 active:bg-gray-300"
+        <div
+            className="flex w-full min-w-0 items-center gap-2 rounded-md border border-gray-300 bg-white p-2 cursor-pointer hover:bg-gray-200 active:bg-gray-300"
             onClick={props.onClick}
         >
-            <FontAwesomeIcon icon={faPlus} size="2x" />
-            <GalleryControlLabel>Add folder</GalleryControlLabel>
-        </GalleryControlBox>
+            <FontAwesomeIcon icon={faPlus} size="lg" />
+            <span className="min-w-0 text-left text-sm/4 break-words">Add folder</span>
+        </div>
     );
 }
 
 export function UploadPhotoButton(props: { onClick: () => void }) {
     return (
-        <GalleryControlBox
-            className="w-14 min-w-14 bg-white hover:bg-gray-200 active:bg-gray-300"
+        <div
+            className="flex w-full min-w-0 items-center gap-2 rounded-md border border-gray-300 bg-white p-2 cursor-pointer hover:bg-gray-200 active:bg-gray-300"
             onClick={props.onClick}
         >
-            <FontAwesomeIcon icon={faUpload} size="2x" />
-            <GalleryControlLabel>Upload photo</GalleryControlLabel>
-        </GalleryControlBox>
+            <FontAwesomeIcon icon={faUpload} size="lg" />
+            <span className="min-w-0 text-left text-sm/4 break-words">Upload photo</span>
+        </div>
     );
 }
 
@@ -117,15 +100,15 @@ export function GalleryFolder(props: {
     return (
         <ContextMenu.Root>
             <ContextMenu.Trigger ref={menuTriggerRef} asChild>
-                <GalleryControlBox
+                <div
                     ref={setElement}
                     onClick={props.onSelect}
-                    className={`relative w-20 min-w-20 ${backgroundClass} ${outlineClass} ${shadowClass}`}
+                    className={`relative w-20 min-w-20 h-22 min-h-22 m-1 flex flex-col items-center justify-center rounded-md border border-gray-300 cursor-pointer ${backgroundClass} ${outlineClass} ${shadowClass}`}
                 >
                     <FontAwesomeIcon icon={faFolder} size="2x" />
-                    <GalleryControlLabel>
+                    <span className="w-full min-w-0 text-center text-sm/4 break-words line-clamp-3">
                         {props.folder.name}
-                    </GalleryControlLabel>
+                    </span>
 
                     {!isDragging && !isDropping && (
                         <button
@@ -139,7 +122,7 @@ export function GalleryFolder(props: {
                             />
                         </button>
                     )}
-                </GalleryControlBox>
+                </div>
             </ContextMenu.Trigger>
 
             <ContextMenu.Portal>

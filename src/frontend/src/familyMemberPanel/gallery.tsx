@@ -1,6 +1,6 @@
 // Author: Mark Lagodych, xlagodm00
 
-import { use, useState } from "react";
+import { use, useRef, useState } from "react";
 
 import { move } from "@dnd-kit/helpers";
 import { DragDropProvider, DragEndEvent } from "@dnd-kit/react";
@@ -15,7 +15,7 @@ import {
 import { GalleryPhoto, LoadingPhoto } from "./galleryPhoto.tsx";
 import { PhotoViewer } from "./photoViewer.tsx";
 
-import { isSupportedImageFile } from "../model/imageUtils.ts";
+import { isSupportedImageFile, supportedImageTypes } from "../model/imageUtils.ts";
 import { Folder, Gallery, Photo } from "../model/photoGallery.ts";
 
 async function saveGallery(gallery: Gallery) {
@@ -55,6 +55,10 @@ async function handleFiles(
     updatePhotos: (photos: Photo[]) => Promise<void>,
 ) {
     const imageFiles = files.filter(isSupportedImageFile);
+
+    if (imageFiles.length === 0) {
+        return;
+    }
 
     setLoadingPhotoCount(imageFiles.length);
 
@@ -129,6 +133,8 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
     const [isDragging, setIsDragging] = useState(false);
 
     const [selectedPhoto, setSelectedPhoto] = useState<Photo | null>(null);
+
+    const uploadInputRef = useRef<HTMLInputElement>(null);
 
     function selectFolder(folder: Folder) {
         setCurrentFolderId(folder.id);
@@ -241,6 +247,21 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
         }
     }
 
+    async function onUploadFiles(files: File[]): Promise<void> {
+        if (loadingPhotoCount > 0) {
+            alert("Please wait for the current uploads to complete before adding more files");
+            return;
+        }
+
+        await handleFiles(gallery, photos, files, setLoadingPhotoCount, updatePhotos);
+    }
+
+    async function onUploadInputChange(e: React.ChangeEvent<HTMLInputElement>): Promise<void> {
+        const files = Array.from(e.currentTarget.files ?? []);
+        e.currentTarget.value = "";
+        await onUploadFiles(files);
+    }
+
     async function onFileDrop(e: React.DragEvent): Promise<void> {
         if (!e.dataTransfer.types.includes("Files")) {
             return;
@@ -249,13 +270,8 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
         e.preventDefault();
         setIsDragging(false);
 
-        if (loadingPhotoCount > 0) {
-            alert("Please wait for the current uploads to complete before adding more files");
-            return;
-        }
-
         const files = Array.from(e.dataTransfer.files);
-        await handleFiles(gallery, photos, files, setLoadingPhotoCount, updatePhotos);
+        await onUploadFiles(files);
     }
 
     async function onDelete(index: number) {
@@ -284,11 +300,20 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
             <div className="w-full h-full flex flex-col">
                 <DragDropProvider onDragEnd={onDragEnd}>
                     <div className="flex flex-row">
-                        <UploadPhotoButton onClick={() => {}} />
+                        <div className="flex flex-col mx-1 max-w-23 gap-1">
+                            <input
+                                ref={uploadInputRef}
+                                type="file"
+                                accept={supportedImageTypes.join(",")}
+                                multiple
+                                className="hidden"
+                                onChange={onUploadInputChange}
+                            />
+                            <UploadPhotoButton onClick={() => uploadInputRef.current?.click()} />
+                            <AddGalleryFolderButton onClick={addFolder} />
+                        </div>
 
-                        <AddGalleryFolderButton onClick={addFolder} />
-
-                        <div className="min-h-24 flex flex-row overflow-x-scroll">
+                        <div className="min-h-24 flex-auto flex flex-row overflow-x-scroll">
                             {folders.map((folder, index) => (
                                 <GalleryFolder
                                     key={folder.id}
@@ -325,8 +350,9 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
                         ))}
 
                         {photos.length === 0 && loadingPhotoCount === 0 && (
-                            <div className="w-full h-full min-h-0 flex-auto flex items-center justify-center text-gray-500">
-                                No images yet. Drop them here.
+                            <div className="w-full h-full min-h-0 flex-auto flex flex-col items-center justify-center text-center text-gray-500">
+                                <p>No images yet.</p>
+                                <p>Drag and drop them here.</p>
                             </div>
                         )}
                     </div>

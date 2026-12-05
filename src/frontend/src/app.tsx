@@ -3,6 +3,7 @@
 import { useCallback, useState } from "react";
 
 import { FamilyTree, Person } from "./model/familyTree.ts";
+import { FamilyTreeHistory } from "./familyTreeView/familyTreeHistory.ts";
 
 import { FamilyTreeView } from "./familyTreeView.tsx";
 import { FamilyMemberPanel } from "./familyMemberPanel.tsx";
@@ -11,6 +12,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faCheck } from "@fortawesome/free-solid-svg-icons";
 
 const familyTree = new FamilyTree();
+const familyTreeHistory = new FamilyTreeHistory(familyTree);
 
 type SaveStatus = "saved" | "saving";
 
@@ -104,8 +106,8 @@ export function App() {
     );
 
     const onHistoryChange = useCallback(() => {
-        setCanUndo(familyTree.canUndo);
-        setCanRedo(familyTree.canRedo);
+        setCanUndo(familyTreeHistory.canUndo);
+        setCanRedo(familyTreeHistory.canRedo);
     }, []);
 
     const onTreeRestored = useCallback(() => {
@@ -122,7 +124,7 @@ export function App() {
 
         const person = familyTree.members[detailPerson.id];
         if (!person || person.description === description) return;
-        familyTree.mutate(() => {
+        familyTreeHistory.mutate(() => {
             person.description = description;
         }, `person:${person.id}:description`);
         onHistoryChange();
@@ -153,6 +155,7 @@ export function App() {
             <div className="absolute w-dvw h-dvh">
                 <FamilyTreeView
                     tree={familyTree}
+                    history={familyTreeHistory}
                     onSave={saveFamilyTreeOnChange}
                     onSetDetailPerson={onSetDetailPerson}
                     onShowDetail={onShowDetail}

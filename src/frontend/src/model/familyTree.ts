@@ -20,7 +20,7 @@ interface PersonJson {
     y: number;
 }
 
-interface FamilyTreeJson {
+export interface FamilyTreeJson {
     members: Record<PersonId, PersonJson>;
 }
 
@@ -191,32 +191,20 @@ export class Person {
 
 export class FamilyTree {
     members: Record<PersonId, Person>;
-    private undoStack: string[] = [];
-    private redoStack: string[] = [];
-    private lastHistoryGroup: string | null = null;
-    private lastHistoryUpdate = 0;
 
     constructor() {
         this.members = {};
     }
 
-    get canUndo(): boolean {
-        return this.undoStack.length > 0;
-    }
-
-    get canRedo(): boolean {
-        return this.redoStack.length > 0;
-    }
-
-    private serialize(): string {
+    toJson(): FamilyTreeJson {
         const members: FamilyTreeJson["members"] = {};
         for (const [id, person] of Object.entries(this.members)) {
             members[id] = person.toJson();
         }
-        return JSON.stringify({ members });
+        return { members };
     }
 
-    private static fromJson(json: FamilyTreeJson): FamilyTree {
+    static fromJson(json: FamilyTreeJson): FamilyTree {
         const tree = new FamilyTree();
         for (const [id, personJson] of Object.entries(json.members)) {
             tree.members[id] = Person.fromJsonShallow(id, personJson);
@@ -235,54 +223,6 @@ export class FamilyTree {
         return tree;
     }
 
-    private restore(snapshot: string): void {
-        this.members = FamilyTree.fromJson(JSON.parse(snapshot) as FamilyTreeJson).members;
-    }
-
-    mutate<T>(operation: () => T, historyGroup?: string): T {
-        const before = this.serialize();
-        const result = operation();
-        const after = this.serialize();
-        if (before === after) return result;
-
-        const now = Date.now();
-        const canCoalesce = historyGroup !== undefined &&
-            this.lastHistoryGroup === historyGroup &&
-            now - this.lastHistoryUpdate <= 750;
-        if (!canCoalesce) {
-            this.undoStack.push(before);
-            if (this.undoStack.length > 100) this.undoStack.shift();
-        }
-        this.redoStack = [];
-        this.lastHistoryGroup = historyGroup ?? null;
-        this.lastHistoryUpdate = now;
-        return result;
-    }
-
-    endHistoryGroup(): void {
-        this.lastHistoryGroup = null;
-    }
-
-    undo(): boolean {
-        const previous = this.undoStack.pop();
-        if (previous === undefined) return false;
-
-        this.redoStack.push(this.serialize());
-        this.restore(previous);
-        this.endHistoryGroup();
-        return true;
-    }
-
-    redo(): boolean {
-        const next = this.redoStack.pop();
-        if (next === undefined) return false;
-
-        this.undoStack.push(this.serialize());
-        this.restore(next);
-        this.endHistoryGroup();
-        return true;
-    }
-
     static async load(): Promise<FamilyTree | null> {
         const json = await loadFamilyTreeJson();
 
@@ -295,7 +235,7 @@ export class FamilyTree {
     }
 
     async save(): Promise<void> {
-        await saveFamilyTreeJson(JSON.parse(this.serialize()) as FamilyTreeJson);
+        await saveFamilyTreeJson(this.toJson());
     }
 
     newPerson(): Person {

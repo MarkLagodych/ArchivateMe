@@ -26,6 +26,7 @@ import "@xyflow/react/dist/style.css";
 import { Spinner } from "./utils.tsx";
 
 import { FamilyTree, Person, PersonId } from "./model/familyTree.ts";
+import { FamilyTreeHistory } from "./familyTreeView/familyTreeHistory.ts";
 
 import {
     addPersonToTree,
@@ -59,6 +60,7 @@ function ControlButton(props: ComponentPropsWithRef<"button">) {
 export function FamilyTreeView(
     props: {
         tree: FamilyTree;
+        history: FamilyTreeHistory;
         onSave: () => Promise<void>;
         onSetDetailPerson: (person: Person | null) => void;
         onShowDetail: (person?: Person) => void;
@@ -70,6 +72,7 @@ export function FamilyTreeView(
 ) {
     const {
         tree,
+        history,
         onSave,
         onSetDetailPerson,
         onShowDetail,
@@ -89,11 +92,11 @@ export function FamilyTreeView(
     const edgeTypes = useMemo(() => ({ family: FamilyEdgeComponent }), []);
     const mutateTree = useCallback(
         <T,>(operation: () => T, historyGroup?: string): T => {
-            const result = tree.mutate(operation, historyGroup);
+            const result = history.mutate(operation, historyGroup);
             onHistoryChange();
             return result;
         },
-        [tree, onHistoryChange],
+        [history, onHistoryChange],
     );
 
     const refreshGraph = useCallback(() => {
@@ -221,7 +224,7 @@ export function FamilyTreeView(
     const applyHistory = useCallback(async (direction: "undo" | "redo") => {
         if (isHistorySaving) return;
 
-        const restored = direction === "undo" ? tree.undo() : tree.redo();
+        const restored = direction === "undo" ? history.undo() : history.redo();
         if (!restored) return;
 
         onHistoryChange();
@@ -239,7 +242,7 @@ export function FamilyTreeView(
         }
     }, [
         isHistorySaving,
-        tree,
+        history,
         onSave,
         onTreeRestored,
         onHistoryChange,
@@ -284,7 +287,7 @@ export function FamilyTreeView(
             )
             : processNodeChanges(changes, nodes, tree);
         if (changes.some((change) => change.type === "position" && !change.dragging)) {
-            tree.endHistoryGroup();
+            history.endGroup();
         }
         if (result.removedPeople) {
             refreshGraph();
@@ -297,7 +300,7 @@ export function FamilyTreeView(
         if (changes.some((change) => change.type === "position")) {
             void onSave();
         }
-    }, [nodes, tree, onSave, refreshGraph, mutateTree]);
+    }, [nodes, tree, history, onSave, refreshGraph, mutateTree]);
 
     const onEdgesChange = useCallback((changes: EdgeChange[]) => {
         setEdges((currentEdges) => applyEdgeChanges(changes, currentEdges));

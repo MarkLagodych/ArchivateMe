@@ -54,7 +54,6 @@ export function FamilyTreeView(
     props: {
         tree: FamilyTree;
         onSave: () => Promise<void>;
-        onLoad: () => Promise<void>;
         onSetDetailPerson: (person: Person | null) => void;
         onShowDetail: (person?: Person) => void;
     },
@@ -217,13 +216,21 @@ export function FamilyTreeView(
 
     const loadTree = useCallback(async () => {
         try {
-            await props.onLoad();
+            const loadedTree = await FamilyTree.load();
+
+            if (loadedTree === null) {
+                alert("No family tree found. Please create a new one.");
+            } else {
+                console.log("Family tree loaded.");
+                Object.assign(props.tree, loadedTree);
+            }
+
             refreshGraph();
         } catch (error) {
             console.error("Failed to load family tree:", error);
             alert("Failed to load family tree.");
         }
-    }, [props.onLoad, refreshGraph]);
+    }, [props.tree, refreshGraph]);
 
     useEffect(() => {
         let isMounted = true;

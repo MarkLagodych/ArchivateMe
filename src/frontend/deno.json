@@ -4,9 +4,11 @@
         "indentWidth": 4
     },
     "lint": {
-        "exclude": [
-            "no-window",
-            "no-window-prefix"
-        ]
+        "rules": {
+            "exclude": [
+                "no-window",
+                "no-window-prefix"
+            ]
+        }
     }
 }

@@ -7,33 +7,89 @@ import { FamilyTree, Person } from "./model/familyTree.ts";
 import { FamilyTreeView } from "./familyTreeView.tsx";
 import { FamilyMemberPanel } from "./familyMemberPanel.tsx";
 
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faCheck } from "@fortawesome/free-solid-svg-icons";
+
 const familyTree = new FamilyTree();
 
-// TODO remove family tree loading logic from App, move to FamiylTreeView
+type SaveStatus = "saved" | "saving";
 
-// TODO add autosave indicator; how to display save errors?
-
-async function loadFamilyTree(): Promise<void> {
-    const loadedTree = await FamilyTree.load();
-
-    if (loadedTree === null) {
-        alert("No family tree found. Please create a new one.");
-        return;
-    }
-
-    console.log("Family tree loaded.");
-    Object.assign(familyTree, loadedTree);
-}
-
-// TODO implement autosave for the family tree
 async function saveFamilyTree(): Promise<void> {
     await familyTree.save();
     console.log("Family tree saved.");
 }
 
+/**
+ * Seconds. Each saved entity must be saved no more frequently than once per this period.
+ */
+const AUTOSAVE_PERIOD = 1.0;
+
+/**
+ * Saved entity ID -> Promise of the last scheduled save operation.
+ *
+ * The entity ID is e.g. "family_tree" or "person_1234_gallery".
+ * All scheduled save operations except the last one are discarded
+ *
+ * because each one of them saves the whole state of the respective entity.
+ */
+const scheduledSaves: Record<string, Promise<void>> = {};
+
+/**
+ * Saved entity ID -> When it was last saved.
+ */
+const lastSavedTimes: Record<string, Date | null> = {};
+
+function updateSaveStatus(setSaveStatus: (status: SaveStatus) => void) {
+    setSaveStatus(Object.keys(scheduledSaves).length > 0 ? "saving" : "saved");
+}
+
+function triggerSave(
+    saveObjectId: string,
+    onSave: () => Promise<void>,
+    setSaveStatus: (status: SaveStatus) => void,
+): Promise<void> {
+    const previousSave = scheduledSaves[saveObjectId] ?? Promise.resolve();
+    const savePromise = previousSave
+        .then(async () => {
+            if (scheduledSaves[saveObjectId] !== savePromise) {
+                return;
+            }
+
+            const lastSavedTime = lastSavedTimes[saveObjectId];
+            const delay = lastSavedTime
+                ? AUTOSAVE_PERIOD * 1000 - (Date.now() - lastSavedTime.getTime())
+                : 0;
+            if (delay > 0) {
+                await new Promise<void>((resolve) => setTimeout(resolve, delay));
+            }
+
+            if (scheduledSaves[saveObjectId] !== savePromise) {
+                return;
+            }
+
+            lastSavedTimes[saveObjectId] = new Date();
+            await onSave();
+        })
+        .catch((error: unknown) => {
+            console.error(`Failed to save ${saveObjectId}:`, error);
+            alert("Failed to save.");
+        })
+        .finally(() => {
+            if (scheduledSaves[saveObjectId] === savePromise) {
+                delete scheduledSaves[saveObjectId];
+            }
+            updateSaveStatus(setSaveStatus);
+        });
+
+    scheduledSaves[saveObjectId] = savePromise;
+    updateSaveStatus(setSaveStatus);
+    return savePromise;
+}
+
 export function App() {
     const [showDetail, setShowDetail] = useState(false);
     const [detailPerson, setDetailPerson] = useState<Person | null>(null);
+    const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
 
     const onSetDetailPerson = useCallback((person: Person | null) => {
         setDetailPerson(person);
@@ -59,11 +115,19 @@ export function App() {
             <div className="absolute w-dvw h-dvh">
                 <FamilyTreeView
                     tree={familyTree}
-                    onSave={saveFamilyTree}
-                    onLoad={loadFamilyTree}
+                    onSave={() => triggerSave("tree", saveFamilyTree, setSaveStatus)}
                     onSetDetailPerson={onSetDetailPerson}
                     onShowDetail={onShowDetail}
                 />
+            </div>
+            <div className="fixed left-0 top-0 p-2 bg-white shadow-md select-none">
+                {saveStatus === "saved" && (
+                    <span className="text-green-500">
+                        <FontAwesomeIcon icon={faCheck} />
+                        Saved
+                    </span>
+                )}
+                {saveStatus === "saving" && <span className="text-gray-700">Saving...</span>}
             </div>
             {showDetail && detailPerson && (
                 <div className="fixed right-0 w-md max-w-dvw h-dvh">

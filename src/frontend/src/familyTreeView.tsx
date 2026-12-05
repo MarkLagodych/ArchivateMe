@@ -1,6 +1,6 @@
 // Author: Frederik Karl Heck, xheckfr00
 
-import { ComponentPropsWithRef, useCallback, useMemo, useState } from "react";
+import { ComponentPropsWithRef, useCallback, useEffect, useMemo, useState } from "react";
 
 import {
     applyEdgeChanges,
@@ -16,6 +16,8 @@ import {
 } from "@xyflow/react";
 
 import "@xyflow/react/dist/style.css";
+
+import { Spinner } from "./utils.tsx";
 
 import { FamilyTree, Person, PersonId } from "./model/familyTree.ts";
 
@@ -60,6 +62,7 @@ export function FamilyTreeView(
     const [initialGraph] = useState(() => createFamilyGraph(props.tree));
     const [nodes, setNodes] = useState<FamilyNode[]>(initialGraph.nodes);
     const [edges, setEdges] = useState<Edge[]>(initialGraph.edges);
+    const [isLoading, setIsLoading] = useState(true);
     const nodeTypes = useMemo(
         () => ({ person: PersonNodeComponent, union: UnionNodeComponent }),
         [],
@@ -212,10 +215,28 @@ export function FamilyTreeView(
         [props.tree],
     );
 
-    const onLoad = useCallback(async () => {
-        await props.onLoad();
-        refreshGraph();
+    const loadTree = useCallback(async () => {
+        try {
+            await props.onLoad();
+            refreshGraph();
+        } catch (error) {
+            console.error("Failed to load family tree:", error);
+            alert("Failed to load family tree.");
+        }
     }, [props.onLoad, refreshGraph]);
+
+    useEffect(() => {
+        let isMounted = true;
+        void loadTree().finally(() => {
+            if (isMounted) {
+                setIsLoading(false);
+            }
+        });
+
+        return () => {
+            isMounted = false;
+        };
+    }, [loadTree]);
 
     const addRootPerson = useCallback(
         () => addPerson(null, "below"),
@@ -240,7 +261,15 @@ export function FamilyTreeView(
                 <Background />
                 <Controls />
                 <MiniMap />
-                {!hasPeople && (
+                {isLoading && (
+                    <Panel
+                        position="top-center"
+                        style={{ top: "50%", transform: "translate(-50%, -50%)" }}
+                    >
+                        <Spinner /> Loading...
+                    </Panel>
+                )}
+                {!isLoading && !hasPeople && (
                     <Panel
                         position="top-center"
                         style={{ top: "50%", transform: "translate(-50%, -50%)" }}
@@ -250,15 +279,11 @@ export function FamilyTreeView(
                 )}
             </ReactFlow>
 
-            <span className="absolute left-0 top-0 m-4">
-                <ControlButton onClick={props.onSave}>Save</ControlButton>
-                <ControlButton onClick={onLoad}>Load</ControlButton>
-                {hasPeople && (
-                    <ControlButton onClick={() => props.onShowDetail()}>
-                        Show Detail
-                    </ControlButton>
-                )}
-            </span>
+            {!isLoading && (
+                <span className="absolute left-0 top-0 m-4">
+                    <ControlButton onClick={props.onSave}>Save</ControlButton>
+                </span>
+            )}
         </>
     );
 }

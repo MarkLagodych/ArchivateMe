@@ -13,7 +13,6 @@ const familyTree = new FamilyTree();
 
 // TODO add autosave indicator; how to display save errors?
 
-// TODO load the family tree on startup
 async function loadFamilyTree(): Promise<void> {
     const loadedTree = await FamilyTree.load();
 

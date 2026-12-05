@@ -1,6 +1,6 @@
 // Author: Frederik Karl Heck, xheckfr00
 
-import { ComponentPropsWithRef, useCallback, useEffect, useMemo, useState } from "react";
+import { ComponentPropsWithRef, useCallback, useMemo, useState } from "react";
 
 import {
     applyEdgeChanges,
@@ -55,8 +55,6 @@ export function FamilyTreeView(
         onLoad: () => Promise<void>;
         onSetDetailPerson: (person: Person | null) => void;
         onShowDetail: (person?: Person) => void;
-        onPersonUpdated: () => void;
-        revision: number;
     },
 ) {
     const [initialGraph] = useState(() => createFamilyGraph(props.tree));
@@ -80,10 +78,6 @@ export function FamilyTreeView(
         });
         setEdges(graph.edges);
     }, [props.tree]);
-
-    useEffect(() => {
-        if (props.revision > 0) refreshGraph();
-    }, [props.revision, refreshGraph]);
 
     const addPerson = useCallback((
         personId: string | null,
@@ -132,17 +126,16 @@ export function FamilyTreeView(
         if (nextBirthDate && nextDeathDate && nextBirthDate > nextDeathDate) return false;
 
         person[field] = value ? new Date(`${value}T00:00:00.000Z`) : null;
-        props.onPersonUpdated();
+        refreshGraph();
         return true;
-    }, [props.tree, props.onPersonUpdated]);
+    }, [props.tree, refreshGraph]);
 
     const uploadProfile = useCallback(async (id: string, picture: File) => {
         const person = props.tree.members[id];
         if (!person) return;
 
         await person.saveProfile(picture);
-        props.onPersonUpdated();
-    }, [props.tree, props.onPersonUpdated]);
+    }, [props.tree]);
 
     const showDetail = useCallback((id: string) => {
         const person = props.tree.members[id];

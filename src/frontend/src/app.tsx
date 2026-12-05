@@ -35,11 +35,6 @@ async function saveFamilyTree(): Promise<void> {
 export function App() {
     const [showDetail, setShowDetail] = useState(false);
     const [detailPerson, setDetailPerson] = useState<Person | null>(null);
-    const [treeRevision, setTreeRevision] = useState(0);
-
-    const onPersonUpdated = useCallback(() => {
-        setTreeRevision((revision) => revision + 1);
-    }, []);
 
     const onSetDetailPerson = useCallback((person: Person | null) => {
         setDetailPerson(person);
@@ -69,8 +64,6 @@ export function App() {
                     onLoad={loadFamilyTree}
                     onSetDetailPerson={onSetDetailPerson}
                     onShowDetail={onShowDetail}
-                    onPersonUpdated={onPersonUpdated}
-                    revision={treeRevision}
                 />
             </div>
             {showDetail && detailPerson && (

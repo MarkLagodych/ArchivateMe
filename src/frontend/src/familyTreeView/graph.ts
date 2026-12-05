@@ -28,7 +28,7 @@ function personToNode(person: Person): PersonNode {
             birthDateValue: person.birthDate?.toISOString().slice(0, 10) ?? "",
             deathDateValue: person.deathDate?.toISOString().slice(0, 10) ?? "",
             parentCount: person.parents.size,
-            profilePictureUrl: `${person.getProfilePictureUrl()}&v=${person.profilePictureVersion}`,
+            profilePictureUrl: person.getProfilePictureUrl(),
         },
         position: { x: person.x, y: person.y },
     };

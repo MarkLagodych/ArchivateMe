@@ -41,7 +41,6 @@ export class Person {
     partner: Person | null = null;
     x: number = 0;
     y: number = 0;
-    profilePictureVersion: number = 0;
 
     /**
      * Creates an empty Person.
@@ -183,7 +182,6 @@ export class Person {
         const name = "profile" + getImageExtension(profilePicture.type);
 
         await saveProfile(this.id, name, profilePicture);
-        this.profilePictureVersion++;
     }
 
     getProfilePictureUrl(): string {

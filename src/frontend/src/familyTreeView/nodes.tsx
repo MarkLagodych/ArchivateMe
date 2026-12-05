@@ -140,6 +140,7 @@ export function PersonNodeComponent({ id, data, selected }: NodeProps<PersonNode
     const [deathDate, setDeathDate] = useState(data.deathDateValue);
     const [dateError, setDateError] = useState<string | null>(null);
     const [profileError, setProfileError] = useState<string | null>(null);
+    const [profilePictureUrl, setProfilePictureUrl] = useState(data.profilePictureUrl);
     const profileInputRef = useRef<HTMLInputElement>(null);
     const dateEditorRef = useRef<HTMLDivElement>(null);
 
@@ -147,6 +148,11 @@ export function PersonNodeComponent({ id, data, selected }: NodeProps<PersonNode
         setBirthDate(data.birthDateValue);
         setDeathDate(data.deathDateValue);
     }, [data.birthDateValue, data.deathDateValue]);
+
+    useEffect(() => {
+        if (!profilePictureUrl.startsWith("blob:")) return;
+        return () => URL.revokeObjectURL(profilePictureUrl);
+    }, [profilePictureUrl]);
 
     useEffect(() => {
         if (!editingDates) return;
@@ -193,6 +199,7 @@ export function PersonNodeComponent({ id, data, selected }: NodeProps<PersonNode
         setProfileError(null);
         try {
             await data.onUploadProfile?.(id, picture);
+            setProfilePictureUrl(URL.createObjectURL(picture));
         } catch (error) {
             setProfileError(error instanceof Error ? error.message : "Upload failed");
         }
@@ -234,8 +241,8 @@ export function PersonNodeComponent({ id, data, selected }: NodeProps<PersonNode
                     />
                 </svg>
                 <img
-                    key={data.profilePictureUrl}
-                    src={data.profilePictureUrl}
+                    key={profilePictureUrl}
+                    src={profilePictureUrl}
                     alt={`${data.label || "Person"} portrait`}
                     className="relative h-full w-full object-cover"
                     onError={(event) => {

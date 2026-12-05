@@ -84,28 +84,51 @@ export class Person {
         };
     }
 
-    addParent(parent: Person): void {
-        this.parents.add(parent);
-        parent.children.add(this);
+    canAddParent(parent: Person): boolean {
+        if (parent === this || parent.partner === this) return false;
+        if (this.parents.has(parent)) return true;
 
-        if (parent.partner) {
-            this.parents.add(parent.partner);
-            parent.partner.children.add(this);
+        const prospectiveParents = new Set(this.parents);
+        prospectiveParents.add(parent);
+        if (parent.partner) prospectiveParents.add(parent.partner);
+        if (prospectiveParents.size > 2) return false;
+
+        if (prospectiveParents.size === 2) {
+            const [first, second] = prospectiveParents;
+            return (!first.partner || first.partner === second) &&
+                (!second.partner || second.partner === first);
         }
+
+        return true;
+    }
+
+    addParent(parent: Person): boolean {
+        if (!this.canAddParent(parent)) return false;
+        if (this.parents.has(parent)) return true;
+
+        const parentsToAdd = parent.partner ? [parent, parent.partner] : [parent];
+        for (const candidate of parentsToAdd) {
+            this.parents.add(candidate);
+            candidate.children.add(this);
+        }
+
+        if (this.parents.size === 2) {
+            const [first, second] = this.parents;
+            if (first.partner !== second || second.partner !== first) {
+                first.setPartner(second);
+            }
+        }
+
+        return true;
     }
 
     removeParent(parent: Person): void {
         this.parents.delete(parent);
         parent.children.delete(this);
-
-        if (parent.partner) {
-            this.parents.delete(parent.partner);
-            parent.partner.children.delete(this);
-        }
     }
 
-    addChild(child: Person): void {
-        child.addParent(this);
+    addChild(child: Person): boolean {
+        return child.addParent(this);
     }
 
     removeChild(child: Person): void {
@@ -118,13 +141,17 @@ export class Person {
         partner.partner = this;
 
         for (const child of this.children) {
-            partner.children.add(child);
-            child.parents.add(partner);
+            if (child.parents.size < 2 || child.parents.has(partner)) {
+                partner.children.add(child);
+                child.parents.add(partner);
+            }
         }
 
         for (const child of partner.children) {
-            this.children.add(child);
-            child.parents.add(this);
+            if (child.parents.size < 2 || child.parents.has(this)) {
+                this.children.add(child);
+                child.parents.add(this);
+            }
         }
     }
 
@@ -139,11 +166,11 @@ export class Person {
     }
 
     removeAll(): void {
-        for (const parent of this.parents) {
+        for (const parent of [...this.parents]) {
             this.removeParent(parent);
         }
 
-        for (const child of this.children) {
+        for (const child of [...this.children]) {
             this.removeChild(child);
         }
 

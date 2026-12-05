@@ -27,6 +27,7 @@ function personToNode(person: Person): PersonNode {
             deathLabel: person.deathDate?.getUTCFullYear().toString(),
             birthDateValue: person.birthDate?.toISOString().slice(0, 10) ?? "",
             deathDateValue: person.deathDate?.toISOString().slice(0, 10) ?? "",
+            parentCount: person.parents.size,
             profilePictureUrl: `${person.getProfilePictureUrl()}&v=${person.profilePictureVersion}`,
         },
         position: { x: person.x, y: person.y },
@@ -188,6 +189,40 @@ function getNewPersonPosition(
     }
 }
 
+function arrangeChildren(parent: Person): void {
+    const children = [...parent.children].sort((first, second) =>
+        first.x - second.x || first.id.localeCompare(second.id)
+    );
+    const spacing = NODE_WIDTH + 32;
+    const parentCenterX = parent.partner
+        ? (parent.x + parent.partner.x + NODE_WIDTH) / 2
+        : parent.x + NODE_WIDTH / 2;
+    const firstChildX = parentCenterX - NODE_WIDTH / 2 -
+        ((children.length - 1) * spacing) / 2;
+    const childY = parent.y + NODE_HEIGHT * 2;
+
+    children.forEach((child, index) => {
+        child.x = firstChildX + index * spacing;
+        child.y = childY;
+    });
+}
+
+function arrangeParents(child: Person): void {
+    const parents = [...child.parents].sort((first, second) =>
+        first.x - second.x || first.id.localeCompare(second.id)
+    );
+    const spacing = NODE_WIDTH + 32;
+    const childCenterX = child.x + NODE_WIDTH / 2;
+    const firstParentX = childCenterX - NODE_WIDTH / 2 -
+        ((parents.length - 1) * spacing) / 2;
+    const parentY = child.y - NODE_HEIGHT * 2;
+
+    parents.forEach((parent, index) => {
+        parent.x = firstParentX + index * spacing;
+        parent.y = parentY;
+    });
+}
+
 export function addPersonToTree(
     tree: FamilyTree,
     personId: string | null,
@@ -206,12 +241,20 @@ export function addPersonToTree(
     ({ x: newPerson.x, y: newPerson.y } = getNewPersonPosition(person, direction));
 
     if (direction === "above") {
-        person.addParent(newPerson);
+        if (!person.addParent(newPerson)) {
+            tree.removePerson(newPerson);
+        } else if (person.parents.size === 2) {
+            arrangeParents(person);
+        }
         return;
     }
 
     if (direction === "below") {
-        person.addChild(newPerson);
+        if (!person.addChild(newPerson)) {
+            tree.removePerson(newPerson);
+            return;
+        }
+        arrangeChildren(person);
         return;
     }
 
@@ -357,5 +400,9 @@ export function isValidFamilyConnection(
         return hasAvailablePartner(source, target);
     }
 
-    return isParentChildConnection(connection);
+    if (!isParentChildConnection(connection)) return false;
+
+    return connection.sourceHandle === "bottom-source"
+        ? target.canAddParent(source)
+        : source.canAddParent(target);
 }

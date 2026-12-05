@@ -33,12 +33,17 @@ function HandleButton({ className, ...props }: ComponentPropsWithRef<"button">) 
 
 function PersonNodeActions({ id, data }: { id: string; data: PersonNodeData }) {
     const childTitle = data.partnerName ? `Add child with ${data.partnerName}` : "Add child";
+    const hasMaximumParents = data.parentCount >= 2;
 
     return (
         <>
             <HandleButton
-                className="left-1/2 -top-8 -translate-x-1/2"
-                title="Add parent above"
+                className="left-1/2 -top-8 -translate-x-1/2 disabled:cursor-not-allowed disabled:border-slate-900 disabled:bg-slate-800 disabled:text-white disabled:opacity-90"
+                disabled={hasMaximumParents}
+                title={hasMaximumParents ? "Maximum of two parents reached" : "Add parent above"}
+                aria-label={hasMaximumParents
+                    ? "Maximum of two parents reached"
+                    : "Add parent above"}
                 onClick={() => data.onAdd?.(id, "above")}
             >
                 <FontAwesomeIcon icon={faArrowUp} />

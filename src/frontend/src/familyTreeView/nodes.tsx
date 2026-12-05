@@ -136,11 +136,28 @@ export function PersonNodeComponent({ id, data, selected }: NodeProps<PersonNode
     const [dateError, setDateError] = useState<string | null>(null);
     const [profileError, setProfileError] = useState<string | null>(null);
     const profileInputRef = useRef<HTMLInputElement>(null);
+    const dateEditorRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         setBirthDate(data.birthDateValue);
         setDeathDate(data.deathDateValue);
     }, [data.birthDateValue, data.deathDateValue]);
+
+    useEffect(() => {
+        if (!editingDates) return;
+
+        const closeOnOutsideClick = (event: PointerEvent) => {
+            if (
+                event.target instanceof Node &&
+                !dateEditorRef.current?.contains(event.target)
+            ) {
+                setEditingDates(false);
+            }
+        };
+
+        document.addEventListener("pointerdown", closeOnOutsideClick);
+        return () => document.removeEventListener("pointerdown", closeOnOutsideClick);
+    }, [editingDates]);
 
     const borderStyle = selected
         ? "border-2 border-sky-600 shadow-md"
@@ -252,41 +269,43 @@ export function PersonNodeComponent({ id, data, selected }: NodeProps<PersonNode
                 value={data.label}
                 onChange={(event) => data.onRename?.(id, event.target.value)}
             />
-            <button
-                type="button"
-                className="nodrag mt-1 flex w-full items-center justify-center gap-1 text-center text-sm font-semibold text-slate-600"
-                title="Edit life dates"
-                aria-expanded={editingDates}
-                onClick={() => setEditingDates((current) => !current)}
-            >
-                <span>{lifetime || "Add life dates"}</span>
-                <FontAwesomeIcon icon={faCalendarDays} />
-            </button>
-            {editingDates && (
-                <div className="nodrag nowheel absolute left-1/2 top-full z-30 mt-2 w-56 -translate-x-1/2 rounded border border-slate-200 bg-white p-3 text-left shadow-lg">
-                    <label className="mb-2 flex flex-col gap-1 text-xs text-slate-700">
-                        <span>Born</span>
-                        <input
-                            className="w-full rounded border bg-white px-2 py-1 text-sm"
-                            type="date"
-                            value={birthDate}
-                            max={deathDate || undefined}
-                            onChange={(event) => setDate("birthDate", event.target.value)}
-                        />
-                    </label>
-                    <label className="flex flex-col gap-1 text-xs text-slate-700">
-                        <span>Died</span>
-                        <input
-                            className="w-full rounded border bg-white px-2 py-1 text-sm"
-                            type="date"
-                            value={deathDate}
-                            min={birthDate || undefined}
-                            onChange={(event) => setDate("deathDate", event.target.value)}
-                        />
-                    </label>
-                    {dateError && <p className="mt-2 text-xs text-red-700">{dateError}</p>}
-                </div>
-            )}
+            <div ref={dateEditorRef} className="relative mt-1">
+                <button
+                    type="button"
+                    className="nodrag flex w-full items-center justify-center gap-1 text-center text-sm font-semibold text-slate-600"
+                    title="Edit life dates"
+                    aria-expanded={editingDates}
+                    onClick={() => setEditingDates((current) => !current)}
+                >
+                    <span>{lifetime || "Add life dates"}</span>
+                    <FontAwesomeIcon icon={faCalendarDays} />
+                </button>
+                {editingDates && (
+                    <div className="nodrag nowheel absolute left-1/2 top-full z-30 mt-2 w-56 -translate-x-1/2 rounded border border-slate-200 bg-white p-3 text-left shadow-lg">
+                        <label className="mb-2 flex flex-col gap-1 text-xs text-slate-700">
+                            <span>Born</span>
+                            <input
+                                className="w-full rounded border bg-white px-2 py-1 text-sm"
+                                type="date"
+                                value={birthDate}
+                                max={deathDate || undefined}
+                                onChange={(event) => setDate("birthDate", event.target.value)}
+                            />
+                        </label>
+                        <label className="flex flex-col gap-1 text-xs text-slate-700">
+                            <span>Died</span>
+                            <input
+                                className="w-full rounded border bg-white px-2 py-1 text-sm"
+                                type="date"
+                                value={deathDate}
+                                min={birthDate || undefined}
+                                onChange={(event) => setDate("deathDate", event.target.value)}
+                            />
+                        </label>
+                        {dateError && <p className="mt-2 text-xs text-red-700">{dateError}</p>}
+                    </div>
+                )}
+            </div>
             <PersonNodeHandles />
         </div>
     );

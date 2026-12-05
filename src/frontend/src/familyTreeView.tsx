@@ -11,6 +11,7 @@ import {
     EdgeChange,
     MiniMap,
     NodeChange,
+    Panel,
     ReactFlow,
 } from "@xyflow/react";
 
@@ -246,10 +247,17 @@ export function FamilyTreeView(
                 <Background />
                 <Controls />
                 <MiniMap />
+                {!hasPeople && (
+                    <Panel
+                        position="top-center"
+                        style={{ top: "50%", transform: "translate(-50%, -50%)" }}
+                    >
+                        <ControlButton onClick={addRootPerson}>Add first person</ControlButton>
+                    </Panel>
+                )}
             </ReactFlow>
 
             <span className="absolute left-0 top-0 m-4">
-                <ControlButton onClick={addRootPerson}>Add Person</ControlButton>
                 <ControlButton onClick={props.onSave}>Save</ControlButton>
                 <ControlButton onClick={onLoad}>Load</ControlButton>
                 {hasPeople && (

@@ -18,14 +18,17 @@ import { PhotoViewer } from "./photoViewer.tsx";
 import { isSupportedImageFile, supportedImageTypes } from "../model/imageUtils.ts";
 import { Folder, Gallery, Photo } from "../model/photoGallery.ts";
 
-async function saveGallery(gallery: Gallery) {
-    try {
-        // TODO add autosave status
-        await gallery.save();
-    } catch (error) {
-        alert("Failed to save gallery");
-        console.error("Failed to save gallery:", error);
-    }
+type TriggerSave = (
+    saveObjectId: string,
+    onSave: () => Promise<void>,
+) => Promise<void>;
+
+async function saveGallery(
+    gallery: Gallery,
+    saveObjectId: string,
+    triggerSave: TriggerSave,
+): Promise<void> {
+    await triggerSave(saveObjectId, () => gallery.save());
 }
 
 async function uploadPhoto(gallery: Gallery, file: File): Promise<Photo | null> {
@@ -82,7 +85,7 @@ async function moveToFolder(
     photos: Photo[],
     gallery: Gallery,
     updatePhotos: (photos: Photo[]) => Promise<void>,
-    saveGallery: (gallery: Gallery) => Promise<void>,
+    saveGallery: () => Promise<void>,
 ) {
     const folderId = getFolderIdFromDndId(targetId);
 
@@ -113,11 +116,19 @@ async function moveToFolder(
 
     // Add the photo to the target folder
     targetFolder.photos.unshift(photoToMove);
-    await saveGallery(gallery);
+    await saveGallery();
 }
 
-export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
+export function GalleryView(
+    props: {
+        galleryPromise: Promise<Gallery>;
+        saveObjectId: string;
+        onTriggerSave: TriggerSave;
+    },
+) {
     const gallery = use(props.galleryPromise);
+    const saveCurrentGallery = () =>
+        saveGallery(gallery, props.saveObjectId, props.onTriggerSave);
 
     const [currentFolderId, setCurrentFolderId] = useState(gallery.folders[0].id);
 
@@ -144,7 +155,7 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
     async function updatePhotos(photos: Photo[]): Promise<void> {
         currentFolder.photos = photos;
 
-        await saveGallery(gallery);
+        await saveCurrentGallery();
 
         setPhotos(photos);
     }
@@ -152,7 +163,7 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
     async function updateFolders(folders: Folder[]): Promise<void> {
         gallery.folders = folders;
 
-        await saveGallery(gallery);
+        await saveCurrentGallery();
 
         setFolders(folders);
     }
@@ -223,7 +234,7 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
                 photos,
                 gallery,
                 updatePhotos,
-                saveGallery,
+                saveCurrentGallery,
             );
             return;
         }
@@ -363,6 +374,7 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
                 <PhotoViewer
                     gallery={gallery}
                     photo={selectedPhoto}
+                    onSave={saveCurrentGallery}
                     onClose={() => setSelectedPhoto(null)}
                 />
             )}

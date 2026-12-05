@@ -15,13 +15,22 @@ import { Person } from "./model/familyTree.ts";
 import { Gallery } from "./model/photoGallery.ts";
 
 export function FamilyMemberPanel(
-    props: { person: Person; onClose: () => void },
+    props: {
+        person: Person;
+        onClose: () => void;
+        onSaveFamilyTree: () => Promise<void>;
+        onTriggerSave: (
+            saveObjectId: string,
+            onSave: () => Promise<void>,
+        ) => Promise<void>;
+    },
 ) {
     const [description, setDescription] = useState(props.person.description);
 
     function onSetDescription(value: string) {
         props.person.description = value;
         setDescription(value);
+        void props.onSaveFamilyTree();
     }
 
     const galleryPromise = useMemo(() => Gallery.load(props.person.id), [props.person]);
@@ -64,7 +73,11 @@ export function FamilyMemberPanel(
                             </div>
                         }
                     >
-                        <GalleryView galleryPromise={galleryPromise} />
+                        <GalleryView
+                            galleryPromise={galleryPromise}
+                            saveObjectId={`gallery_${props.person.id}`}
+                            onTriggerSave={props.onTriggerSave}
+                        />
                     </Suspense>
                 </ErrorBoundary>
             </div>

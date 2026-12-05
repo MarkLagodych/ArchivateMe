@@ -85,9 +85,13 @@ export function FamilyTreeView(
         personId: string | null,
         direction: "above" | "below" | "left" | "right",
     ) => {
+        const memberCount = Object.keys(props.tree.members).length;
         addPersonToTree(props.tree, personId, direction);
         refreshGraph();
-    }, [props.tree, refreshGraph]);
+        if (Object.keys(props.tree.members).length !== memberCount) {
+            void props.onSave();
+        }
+    }, [props.tree, props.onSave, refreshGraph]);
 
     const removePerson = useCallback((id: string) => {
         const person = props.tree.members[id];
@@ -95,11 +99,12 @@ export function FamilyTreeView(
 
         props.tree.removePerson(person);
         refreshGraph();
-    }, [props.tree, refreshGraph]);
+        void props.onSave();
+    }, [props.tree, props.onSave, refreshGraph]);
 
     const renamePerson = useCallback((id: string, name: string) => {
         const person = props.tree.members[id];
-        if (!person) return;
+        if (!person || person.name === name) return;
 
         person.name = name;
         setNodes((currentNodes) =>
@@ -109,7 +114,8 @@ export function FamilyTreeView(
                     : node
             )
         );
-    }, [props.tree]);
+        void props.onSave();
+    }, [props.tree, props.onSave]);
 
     const setPersonDate = useCallback((
         id: string,
@@ -126,11 +132,15 @@ export function FamilyTreeView(
             ? value
             : person.deathDate?.toISOString().slice(0, 10) ?? "";
         if (nextBirthDate && nextDeathDate && nextBirthDate > nextDeathDate) return false;
+        if (person[field]?.toISOString().slice(0, 10) === value || (!person[field] && !value)) {
+            return true;
+        }
 
         person[field] = value ? new Date(`${value}T00:00:00.000Z`) : null;
         refreshGraph();
+        void props.onSave();
         return true;
-    }, [props.tree, refreshGraph]);
+    }, [props.tree, props.onSave, refreshGraph]);
 
     const uploadProfile = useCallback(async (id: string, picture: File) => {
         const person = props.tree.members[id];
@@ -180,12 +190,16 @@ export function FamilyTreeView(
         const result = processNodeChanges(changes, nodes, props.tree);
         if (result.removedPeople) {
             refreshGraph();
+            void props.onSave();
             return;
         }
 
         setNodes(result.nodes);
         if (result.edges) setEdges(result.edges);
-    }, [nodes, props.tree, refreshGraph]);
+        if (changes.some((change) => change.type === "position")) {
+            void props.onSave();
+        }
+    }, [nodes, props.tree, props.onSave, refreshGraph]);
 
     const onEdgesChange = useCallback((changes: EdgeChange[]) => {
         setEdges((currentEdges) => applyEdgeChanges(changes, currentEdges));
@@ -196,7 +210,8 @@ export function FamilyTreeView(
 
         connectPeople(props.tree, connection);
         refreshGraph();
-    }, [props.tree, refreshGraph]);
+        void props.onSave();
+    }, [props.tree, props.onSave, refreshGraph]);
 
     const onSelectionChange = useCallback((selection: { nodes: FamilyNode[] }) => {
         if (selection.nodes.length === 1 && selection.nodes[0].type === "person") {
@@ -286,11 +301,6 @@ export function FamilyTreeView(
                 )}
             </ReactFlow>
 
-            {!isLoading && (
-                <span className="absolute left-0 top-0 m-4">
-                    <ControlButton onClick={props.onSave}>Save</ControlButton>
-                </span>
-            )}
         </>
     );
 }

@@ -27,7 +27,7 @@ const AUTOSAVE_PERIOD = 1.0;
 /**
  * Saved entity ID -> Promise of the last scheduled save operation.
  *
- * The entity ID is e.g. "family_tree" or "person_1234_gallery".
+ * The entity ID is e.g. "family_tree" or "gallery_{userId}".
  * All scheduled save operations except the last one are discarded
  *
  * because each one of them saves the whole state of the respective entity.
@@ -90,6 +90,15 @@ export function App() {
     const [showDetail, setShowDetail] = useState(false);
     const [detailPerson, setDetailPerson] = useState<Person | null>(null);
     const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
+    const saveEntity = useCallback(
+        (id: string, onSave: () => Promise<void>) =>
+            triggerSave(id, onSave, setSaveStatus),
+        [setSaveStatus],
+    );
+    const saveFamilyTreeOnChange = useCallback(
+        () => saveEntity("family_tree", saveFamilyTree),
+        [saveEntity],
+    );
 
     const onSetDetailPerson = useCallback((person: Person | null) => {
         setDetailPerson(person);
@@ -115,7 +124,7 @@ export function App() {
             <div className="absolute w-dvw h-dvh">
                 <FamilyTreeView
                     tree={familyTree}
-                    onSave={() => triggerSave("tree", saveFamilyTree, setSaveStatus)}
+                    onSave={saveFamilyTreeOnChange}
                     onSetDetailPerson={onSetDetailPerson}
                     onShowDetail={onShowDetail}
                 />
@@ -134,6 +143,8 @@ export function App() {
                     <FamilyMemberPanel
                         key={detailPerson.id}
                         person={detailPerson}
+                        onSaveFamilyTree={saveFamilyTreeOnChange}
+                        onTriggerSave={saveEntity}
                         onClose={() => setShowDetail(false)}
                     />
                 </div>

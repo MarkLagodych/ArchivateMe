@@ -6,12 +6,20 @@ import { faXmark } from "@fortawesome/free-solid-svg-icons";
 
 import { Gallery, Photo } from "../model/photoGallery.ts";
 
-export function PhotoViewer(props: { gallery: Gallery; photo: Photo; onClose: () => void }) {
+export function PhotoViewer(
+    props: {
+        gallery: Gallery;
+        photo: Photo;
+        onSave: () => Promise<void>;
+        onClose: () => void;
+    },
+) {
     const [description, setDescription] = useState(props.photo.description);
 
     const onSetDescription = (value: string) => {
         props.photo.description = value;
         setDescription(value);
+        void props.onSave();
     };
 
     return createPortal(

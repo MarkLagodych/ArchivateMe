@@ -18,7 +18,7 @@ export function FamilyMemberPanel(
     props: {
         person: Person;
         onClose: () => void;
-        onSaveFamilyTree: () => Promise<void>;
+        onDescriptionChange: (description: string) => void;
         onTriggerSave: (
             saveObjectId: string,
             onSave: () => Promise<void>,
@@ -28,9 +28,8 @@ export function FamilyMemberPanel(
     const [description, setDescription] = useState(props.person.description);
 
     function onSetDescription(value: string) {
-        props.person.description = value;
         setDescription(value);
-        void props.onSaveFamilyTree();
+        props.onDescriptionChange(value);
     }
 
     const galleryPromise = useMemo(() => Gallery.load(props.person.id), [props.person]);

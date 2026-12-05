@@ -16,6 +16,7 @@ import {
 import { BaseEdge, EdgeProps, Handle, NodeProps, Position } from "@xyflow/react";
 
 import { getFamilyEdgePath } from "./layout.ts";
+import { formatLifetime } from "./lifetime.ts";
 
 import { FamilyEdge, PersonNode, PersonNodeData } from "./types.ts";
 
@@ -173,9 +174,7 @@ export function PersonNodeComponent({ id, data, selected }: NodeProps<PersonNode
     const borderStyle = selected
         ? "border border-slate-300 outline outline-2 outline-sky-600 shadow-md"
         : "border border-slate-300 shadow-sm";
-    const lifetime = [birthDate.slice(0, 4), deathDate.slice(0, 4)]
-        .filter(Boolean)
-        .join(" – ");
+    const lifetime = formatLifetime(birthDate, deathDate);
 
     const setDate = (field: "birthDate" | "deathDate", value: string) => {
         const nextBirthDate = field === "birthDate" ? value : birthDate;

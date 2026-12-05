@@ -193,18 +193,50 @@ function arrangeChildren(parent: Person): void {
     const children = [...parent.children].sort((first, second) =>
         first.x - second.x || first.id.localeCompare(second.id)
     );
-    const spacing = NODE_WIDTH + 32;
+    const groups: { first: Person; second: Person | null; x: number }[] = [];
+    const arranged = new Set<Person>();
+
+    for (const child of children) {
+        if (arranged.has(child)) continue;
+
+        const partner = child.partner;
+        const first = partner && partner.x < child.x ? partner : child;
+        const second = partner && partner !== child ? (first === child ? partner : child) : null;
+        groups.push({ first, second, x: Math.min(child.x, partner?.x ?? child.x) });
+        arranged.add(child);
+        if (second && parent.children.has(second)) arranged.add(second);
+    }
+
+    groups.sort((first, second) =>
+        first.x - second.x || first.first.id.localeCompare(second.first.id)
+    );
+
+    const groupSpacing = 32;
+    const groupWidths = groups.map(({ second }) => second ? NODE_WIDTH * 3 : NODE_WIDTH);
+    const totalWidth = groupWidths.reduce((sum, width) => sum + width, 0) +
+        Math.max(0, groups.length - 1) * groupSpacing;
     const parentCenterX = parent.partner
         ? (parent.x + parent.partner.x + NODE_WIDTH) / 2
         : parent.x + NODE_WIDTH / 2;
-    const firstChildX = parentCenterX - NODE_WIDTH / 2 -
-        ((children.length - 1) * spacing) / 2;
     const childY = parent.y + NODE_HEIGHT * 2;
+    let nextX = parentCenterX - totalWidth / 2;
 
-    children.forEach((child, index) => {
-        child.x = firstChildX + index * spacing;
-        child.y = childY;
+    groups.forEach(({ first, second }, index) => {
+        first.x = nextX;
+        first.y = childY;
+        if (second) {
+            second.x = nextX + NODE_WIDTH * 2;
+            second.y = childY;
+        }
+        nextX += groupWidths[index] + groupSpacing;
     });
+}
+
+function arrangePartnerFamily(person: Person): void {
+    const parents = new Set([...person.parents, ...(person.partner?.parents ?? [])]);
+    for (const parent of parents) {
+        arrangeChildren(parent);
+    }
 }
 
 function arrangeParents(child: Person): void {
@@ -264,6 +296,7 @@ export function addPersonToTree(
     }
 
     person.setPartner(newPerson);
+    arrangePartnerFamily(person);
 }
 
 function isPartnerConnection(connection: Connection | Edge): boolean {
@@ -282,6 +315,8 @@ export function connectPeople(tree: FamilyTree, connection: Connection): void {
 
     if (isPartnerConnection(connection)) {
         source.setPartner(target);
+        arrangePartnerFamily(source);
+        arrangePartnerFamily(target);
         return;
     }
 
@@ -345,6 +380,44 @@ function preserveNodeSelection(
     });
 }
 
+function constrainVerticalPositions(
+    nodes: FamilyNode[],
+    originalNodes: FamilyNode[],
+    changedIds: Set<string>,
+    tree: FamilyTree,
+): void {
+    const nodesById = new Map(nodes.map((node) => [node.id, node]));
+    const originalNodesById = new Map(originalNodes.map((node) => [node.id, node]));
+
+    for (const id of changedIds) {
+        const node = nodesById.get(id);
+        const originalNode = originalNodesById.get(id);
+        const person = tree.members[id];
+        if (node?.type !== "person" || originalNode?.type !== "person" || !person) continue;
+
+        let minY = -Infinity;
+        let maxY = Infinity;
+        for (const parent of person.parents) {
+            const parentNode = nodesById.get(parent.id);
+            if (parentNode) minY = Math.max(minY, parentNode.position.y + NODE_HEIGHT);
+        }
+        for (const child of person.children) {
+            const childNode = nodesById.get(child.id);
+            if (childNode) maxY = Math.min(maxY, childNode.position.y - NODE_HEIGHT);
+        }
+
+        if (minY > maxY) {
+            node.position = originalNode.position;
+            continue;
+        }
+
+        node.position = {
+            ...node.position,
+            y: Math.max(minY, Math.min(maxY, node.position.y)),
+        };
+    }
+}
+
 export function processNodeChanges(
     changes: NodeChange[],
     nodes: FamilyNode[],
@@ -357,11 +430,17 @@ export function processNodeChanges(
     }
 
     const updatedNodes = applyNodeChanges(changes, nodes) as FamilyNode[];
-    const containsPositionChange = changes.some((change) => change.type === "position");
-    if (!containsPositionChange) {
+    const positionChanges = changes.filter((change) => change.type === "position");
+    if (positionChanges.length === 0) {
         return { nodes: updatedNodes, removedPeople: false };
     }
 
+    constrainVerticalPositions(
+        updatedNodes,
+        nodes,
+        new Set(positionChanges.map((change) => change.id)),
+        tree,
+    );
     updatePersonPositions(tree, updatedNodes);
     const graph = createFamilyGraph(tree);
     return {

@@ -89,6 +89,9 @@ function triggerSave(
 export function App() {
     const [showDetail, setShowDetail] = useState(false);
     const [detailPerson, setDetailPerson] = useState<Person | null>(null);
+    const [treeRevision, setTreeRevision] = useState(0);
+    const [canUndo, setCanUndo] = useState(false);
+    const [canRedo, setCanRedo] = useState(false);
     const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
     const saveEntity = useCallback(
         (id: string, onSave: () => Promise<void>) =>
@@ -99,6 +102,32 @@ export function App() {
         () => saveEntity("family_tree", saveFamilyTree),
         [saveEntity],
     );
+
+    const onHistoryChange = useCallback(() => {
+        setCanUndo(familyTree.canUndo);
+        setCanRedo(familyTree.canRedo);
+    }, []);
+
+    const onTreeRestored = useCallback(() => {
+        const restoredPerson = detailPerson
+            ? familyTree.members[detailPerson.id] ?? null
+            : null;
+        setDetailPerson(restoredPerson);
+        if (detailPerson && !restoredPerson) setShowDetail(false);
+        setTreeRevision((revision) => revision + 1);
+    }, [detailPerson]);
+
+    const onDescriptionChange = useCallback((description: string) => {
+        if (!detailPerson) return;
+
+        const person = familyTree.members[detailPerson.id];
+        if (!person || person.description === description) return;
+        familyTree.mutate(() => {
+            person.description = description;
+        }, `person:${person.id}:description`);
+        onHistoryChange();
+        void saveFamilyTreeOnChange();
+    }, [detailPerson, onHistoryChange, saveFamilyTreeOnChange]);
 
     const onSetDetailPerson = useCallback((person: Person | null) => {
         setDetailPerson(person);
@@ -127,6 +156,10 @@ export function App() {
                     onSave={saveFamilyTreeOnChange}
                     onSetDetailPerson={onSetDetailPerson}
                     onShowDetail={onShowDetail}
+                    onTreeRestored={onTreeRestored}
+                    onHistoryChange={onHistoryChange}
+                    canUndo={canUndo}
+                    canRedo={canRedo}
                 />
             </div>
             <div className="fixed left-0 top-0 p-2 bg-white shadow-md select-none">
@@ -141,9 +174,9 @@ export function App() {
             {showDetail && detailPerson && (
                 <div className="fixed right-0 w-md max-w-dvw h-dvh">
                     <FamilyMemberPanel
-                        key={detailPerson.id}
+                        key={`${detailPerson.id}:${treeRevision}`}
                         person={detailPerson}
-                        onSaveFamilyTree={saveFamilyTreeOnChange}
+                        onDescriptionChange={onDescriptionChange}
                         onTriggerSave={saveEntity}
                         onClose={() => setShowDetail(false)}
                     />

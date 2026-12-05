@@ -1,6 +1,12 @@
 // Author: Frederik Karl Heck, xheckfr00
 
-import { ComponentPropsWithRef, useCallback, useEffect, useMemo, useState } from "react";
+import {
+    ComponentPropsWithRef,
+    useCallback,
+    useEffect,
+    useMemo,
+    useState,
+} from "react";
 
 import {
     applyEdgeChanges,
@@ -56,20 +62,42 @@ export function FamilyTreeView(
         onSave: () => Promise<void>;
         onSetDetailPerson: (person: Person | null) => void;
         onShowDetail: (person?: Person) => void;
+        onTreeRestored: () => void;
+        onHistoryChange: () => void;
+        canUndo: boolean;
+        canRedo: boolean;
     },
 ) {
-    const [initialGraph] = useState(() => createFamilyGraph(props.tree));
+    const {
+        tree,
+        onSave,
+        onSetDetailPerson,
+        onShowDetail,
+        onTreeRestored,
+        onHistoryChange,
+    } = props;
+    const [initialGraph] = useState(() => createFamilyGraph(tree));
     const [nodes, setNodes] = useState<FamilyNode[]>(initialGraph.nodes);
     const [edges, setEdges] = useState<Edge[]>(initialGraph.edges);
     const [isLoading, setIsLoading] = useState(true);
+    const [isHistorySaving, setIsHistorySaving] = useState(false);
+    const [historyError, setHistoryError] = useState<string | null>(null);
     const nodeTypes = useMemo(
         () => ({ person: PersonNodeComponent, union: UnionNodeComponent }),
         [],
     );
     const edgeTypes = useMemo(() => ({ family: FamilyEdgeComponent }), []);
+    const mutateTree = useCallback(
+        <T,>(operation: () => T, historyGroup?: string): T => {
+            const result = tree.mutate(operation, historyGroup);
+            onHistoryChange();
+            return result;
+        },
+        [tree, onHistoryChange],
+    );
 
     const refreshGraph = useCallback(() => {
-        const graph = createFamilyGraph(props.tree);
+        const graph = createFamilyGraph(tree);
         setNodes((currentNodes) => {
             const selectedIds = new Set(
                 currentNodes.filter((node) => node.selected).map((node) => node.id),
@@ -79,34 +107,36 @@ export function FamilyTreeView(
             );
         });
         setEdges(graph.edges);
-    }, [props.tree]);
+    }, [tree]);
 
     const addPerson = useCallback((
         personId: string | null,
         direction: "above" | "below" | "left" | "right",
     ) => {
-        const memberCount = Object.keys(props.tree.members).length;
-        addPersonToTree(props.tree, personId, direction);
+        const memberCount = Object.keys(tree.members).length;
+        mutateTree(() => addPersonToTree(tree, personId, direction));
         refreshGraph();
-        if (Object.keys(props.tree.members).length !== memberCount) {
-            void props.onSave();
+        if (Object.keys(tree.members).length !== memberCount) {
+            void onSave();
         }
-    }, [props.tree, props.onSave, refreshGraph]);
+    }, [tree, onSave, refreshGraph, mutateTree]);
 
     const removePerson = useCallback((id: string) => {
-        const person = props.tree.members[id];
+        const person = tree.members[id];
         if (!person) return;
 
-        props.tree.removePerson(person);
+        mutateTree(() => tree.removePerson(person));
         refreshGraph();
-        void props.onSave();
-    }, [props.tree, props.onSave, refreshGraph]);
+        void onSave();
+    }, [tree, onSave, refreshGraph, mutateTree]);
 
     const renamePerson = useCallback((id: string, name: string) => {
-        const person = props.tree.members[id];
+        const person = tree.members[id];
         if (!person || person.name === name) return;
 
-        person.name = name;
+        mutateTree(() => {
+            person.name = name;
+        }, `person:${id}:name`);
         setNodes((currentNodes) =>
             currentNodes.map((node) =>
                 node.id === id && node.type === "person"
@@ -114,15 +144,15 @@ export function FamilyTreeView(
                     : node
             )
         );
-        void props.onSave();
-    }, [props.tree, props.onSave]);
+        void onSave();
+    }, [tree, onSave, mutateTree]);
 
     const setPersonDate = useCallback((
         id: string,
         field: "birthDate" | "deathDate",
         value: string,
     ): boolean => {
-        const person = props.tree.members[id];
+        const person = tree.members[id];
         if (!person) return false;
 
         const nextBirthDate = field === "birthDate"
@@ -136,32 +166,34 @@ export function FamilyTreeView(
             return true;
         }
 
-        person[field] = value ? new Date(`${value}T00:00:00.000Z`) : null;
+        mutateTree(() => {
+            person[field] = value ? new Date(`${value}T00:00:00.000Z`) : null;
+        });
         refreshGraph();
-        void props.onSave();
+        void onSave();
         return true;
-    }, [props.tree, props.onSave, refreshGraph]);
+    }, [tree, onSave, refreshGraph, mutateTree]);
 
     const uploadProfile = useCallback(async (id: string, picture: File) => {
-        const person = props.tree.members[id];
+        const person = tree.members[id];
         if (!person) return;
 
         await person.saveProfile(picture);
-    }, [props.tree]);
+    }, [tree]);
 
     const showDetail = useCallback((id: string) => {
-        const person = props.tree.members[id];
+        const person = tree.members[id];
         if (!person) return;
 
-        props.onSetDetailPerson(person);
-        props.onShowDetail(person);
-    }, [props.tree, props.onSetDetailPerson, props.onShowDetail]);
+        onSetDetailPerson(person);
+        onShowDetail(person);
+    }, [tree, onSetDetailPerson, onShowDetail]);
 
     const flowNodes = useMemo(
         () =>
             createInteractiveNodes(
                 nodes,
-                props.tree,
+                tree,
                 addPerson,
                 removePerson,
                 renamePerson,
@@ -171,7 +203,7 @@ export function FamilyTreeView(
             ),
         [
             nodes,
-            props.tree,
+            tree,
             addPerson,
             removePerson,
             renamePerson,
@@ -186,47 +218,113 @@ export function FamilyTreeView(
         [flowNodes, edges],
     );
 
+    const applyHistory = useCallback(async (direction: "undo" | "redo") => {
+        if (isHistorySaving) return;
+
+        const restored = direction === "undo" ? tree.undo() : tree.redo();
+        if (!restored) return;
+
+        onHistoryChange();
+        setHistoryError(null);
+        refreshGraph();
+        onTreeRestored();
+        setIsHistorySaving(true);
+        try {
+            await onSave();
+        } catch (error) {
+            console.error(`Failed to autosave after ${direction}:`, error);
+            setHistoryError(`Autosave failed after ${direction}.`);
+        } finally {
+            setIsHistorySaving(false);
+        }
+    }, [
+        isHistorySaving,
+        tree,
+        onSave,
+        onTreeRestored,
+        onHistoryChange,
+        refreshGraph,
+    ]);
+
+    useEffect(() => {
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (!(event.ctrlKey || event.metaKey)) return;
+            const target = event.target;
+            if (
+                target instanceof HTMLElement &&
+                (target.isContentEditable || target.matches("input, textarea, select"))
+            ) {
+                return;
+            }
+
+            const key = event.key.toLowerCase();
+            if (key === "z") {
+                event.preventDefault();
+                void applyHistory(event.shiftKey ? "redo" : "undo");
+            } else if (key === "y") {
+                event.preventDefault();
+                void applyHistory("redo");
+            }
+        };
+
+        window.addEventListener("keydown", handleKeyDown);
+        return () => window.removeEventListener("keydown", handleKeyDown);
+    }, [applyHistory]);
+
     const onNodesChange = useCallback((changes: NodeChange[]) => {
-        const result = processNodeChanges(changes, nodes, props.tree);
+        const isHistoryChange = changes.some((change) =>
+            change.type === "position" || change.type === "remove"
+        );
+        const result = isHistoryChange
+            ? mutateTree(
+                () => processNodeChanges(changes, nodes, tree),
+                changes.some((change) => change.type === "position")
+                    ? "node-position"
+                    : undefined,
+            )
+            : processNodeChanges(changes, nodes, tree);
+        if (changes.some((change) => change.type === "position" && !change.dragging)) {
+            tree.endHistoryGroup();
+        }
         if (result.removedPeople) {
             refreshGraph();
-            void props.onSave();
+            void onSave();
             return;
         }
 
         setNodes(result.nodes);
         if (result.edges) setEdges(result.edges);
         if (changes.some((change) => change.type === "position")) {
-            void props.onSave();
+            void onSave();
         }
-    }, [nodes, props.tree, props.onSave, refreshGraph]);
+    }, [nodes, tree, onSave, refreshGraph, mutateTree]);
 
     const onEdgesChange = useCallback((changes: EdgeChange[]) => {
         setEdges((currentEdges) => applyEdgeChanges(changes, currentEdges));
     }, []);
 
     const onConnect = useCallback((connection: Connection) => {
-        if (!isValidFamilyConnection(connection, props.tree)) return;
+        if (!isValidFamilyConnection(connection, tree)) return;
 
-        connectPeople(props.tree, connection);
+        mutateTree(() => connectPeople(tree, connection));
         refreshGraph();
-        void props.onSave();
-    }, [props.tree, props.onSave, refreshGraph]);
+        void onSave();
+    }, [tree, onSave, refreshGraph, mutateTree]);
 
     const onSelectionChange = useCallback((selection: { nodes: FamilyNode[] }) => {
         if (selection.nodes.length === 1 && selection.nodes[0].type === "person") {
             const personId = selection.nodes[0].id as PersonId;
-            const selectedPerson = props.tree.members[personId];
+            const selectedPerson = tree.members[personId];
 
-            props.onSetDetailPerson(selectedPerson);
+            onSetDetailPerson(selectedPerson);
         } else {
-            props.onSetDetailPerson(null);
+            onSetDetailPerson(null);
         }
-    }, [props.tree, props.onSetDetailPerson]);
+    }, [tree, onSetDetailPerson]);
 
     const isValidConnection = useCallback(
-        (connection: Connection | Edge) => isValidFamilyConnection(connection, props.tree),
-        [props.tree],
+        (connection: Connection | Edge) => isValidFamilyConnection(connection, tree),
+        [tree],
     );
 
     const loadTree = useCallback(async () => {
@@ -237,7 +335,7 @@ export function FamilyTreeView(
                 alert("No family tree found. Please create a new one.");
             } else {
                 console.log("Family tree loaded.");
-                Object.assign(props.tree, loadedTree);
+                Object.assign(tree, loadedTree);
             }
 
             refreshGraph();
@@ -245,7 +343,7 @@ export function FamilyTreeView(
             console.error("Failed to load family tree:", error);
             alert("Failed to load family tree.");
         }
-    }, [props.tree, refreshGraph]);
+    }, [tree, refreshGraph]);
 
     useEffect(() => {
         let isMounted = true;
@@ -283,6 +381,39 @@ export function FamilyTreeView(
                 <Background />
                 <Controls />
                 <MiniMap />
+                <Panel position="top-right">
+                    <div className="flex flex-col items-end gap-1">
+                        <div className="rounded bg-white/90 p-1 shadow">
+                            <ControlButton
+                                disabled={!props.canUndo || isHistorySaving}
+                                title="Undo (Ctrl+Z / Cmd+Z)"
+                                onClick={() => void applyHistory("undo")}
+                            >
+                                Undo
+                            </ControlButton>
+                            <ControlButton
+                                disabled={!props.canRedo || isHistorySaving}
+                                title="Redo (Ctrl+Y / Cmd+Shift+Z)"
+                                onClick={() => void applyHistory("redo")}
+                            >
+                                Redo
+                            </ControlButton>
+                        </div>
+                        {isHistorySaving && (
+                            <span className="rounded bg-white/90 px-2 py-1 text-sm shadow">
+                                Saving history change...
+                            </span>
+                        )}
+                        {historyError && (
+                            <span
+                                className="rounded bg-red-50 px-2 py-1 text-sm text-red-700 shadow"
+                                role="alert"
+                            >
+                                {historyError}
+                            </span>
+                        )}
+                    </div>
+                </Panel>
                 {isLoading && (
                     <Panel
                         position="top-center"
@@ -300,7 +431,6 @@ export function FamilyTreeView(
                     </Panel>
                 )}
             </ReactFlow>
-
         </>
     );
 }

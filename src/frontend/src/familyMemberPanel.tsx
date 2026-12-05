@@ -19,10 +19,10 @@ export function FamilyMemberPanel(
 ) {
     const [description, setDescription] = useState(props.person.description);
 
-    const onSetDescription = (value: string) => {
+    function onSetDescription(value: string) {
         props.person.description = value;
         setDescription(value);
-    };
+    }
 
     const galleryPromise = useMemo(() => Gallery.load(props.person.id), [props.person]);
 

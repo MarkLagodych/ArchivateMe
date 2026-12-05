@@ -67,7 +67,7 @@ export function App() {
                 />
             </div>
             {showDetail && detailPerson && (
-                <div className="fixed right-0 w-md h-dvh">
+                <div className="fixed right-0 w-md max-w-dvw h-dvh">
                     <FamilyMemberPanel
                         key={detailPerson.id}
                         person={detailPerson}

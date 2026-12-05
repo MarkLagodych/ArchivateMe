@@ -10,7 +10,8 @@ import {
     GalleryFolder,
     getFolderIdFromDndId,
     makeDndFolderId,
-} from "./galleryFolder.tsx";
+    UploadPhotoButton,
+} from "./galleryControls.tsx";
 import { GalleryPhoto, LoadingPhoto } from "./galleryPhoto.tsx";
 import { PhotoViewer } from "./photoViewer.tsx";
 
@@ -282,20 +283,24 @@ export function GalleryView(props: { galleryPromise: Promise<Gallery> }) {
         <>
             <div className="w-full h-full flex flex-col">
                 <DragDropProvider onDragEnd={onDragEnd}>
-                    <div className="min-h-24 flex flex-row overflow-x-scroll">
+                    <div className="flex flex-row">
+                        <UploadPhotoButton onClick={() => {}} />
+
                         <AddGalleryFolderButton onClick={addFolder} />
 
-                        {folders.map((folder, index) => (
-                            <GalleryFolder
-                                key={folder.id}
-                                folder={folder}
-                                index={index}
-                                isSelected={folder.id === currentFolderId}
-                                onSelect={() => selectFolder(folder)}
-                                onRename={() => renameFolder(folder)}
-                                onDelete={() => deleteFolder(folder)}
-                            />
-                        ))}
+                        <div className="min-h-24 flex flex-row overflow-x-scroll">
+                            {folders.map((folder, index) => (
+                                <GalleryFolder
+                                    key={folder.id}
+                                    folder={folder}
+                                    index={index}
+                                    isSelected={folder.id === currentFolderId}
+                                    onSelect={() => selectFolder(folder)}
+                                    onRename={() => renameFolder(folder)}
+                                    onDelete={() => deleteFolder(folder)}
+                                />
+                            ))}
+                        </div>
                     </div>
 
                     <div

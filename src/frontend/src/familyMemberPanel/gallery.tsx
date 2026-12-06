@@ -127,8 +127,7 @@ export function GalleryView(
     },
 ) {
     const gallery = use(props.galleryPromise);
-    const saveCurrentGallery = () =>
-        saveGallery(gallery, props.saveObjectId, props.onTriggerSave);
+    const saveCurrentGallery = () => saveGallery(gallery, props.saveObjectId, props.onTriggerSave);
 
     const [currentFolderId, setCurrentFolderId] = useState(gallery.folders[0].id);
 
@@ -304,7 +303,7 @@ export function GalleryView(
         setSelectedPhoto(photo);
     }
 
-    const draggingBorderClass = isDragging ? "border-4 border-blue-500 border-dashed" : "";
+    const draggingBorderClass = isDragging ? "outline-4 outline-blue-500 outline-dashed" : "";
 
     return (
         <>

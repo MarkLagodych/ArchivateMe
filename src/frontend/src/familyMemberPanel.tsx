@@ -49,7 +49,7 @@ export function FamilyMemberPanel(
             </span>
 
             <textarea
-                className="resize-y my-2 p-2 min-h-10 rounded-md bg-white"
+                className="resize-y my-2 p-2 min-h-10 shrink-0 rounded-md bg-white"
                 value={description}
                 placeholder="Person description..."
                 onChange={(e) => onSetDescription(e.target.value)}

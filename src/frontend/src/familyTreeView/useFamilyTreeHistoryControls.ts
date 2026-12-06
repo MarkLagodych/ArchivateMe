@@ -1,3 +1,5 @@
+// Author: Frederik Karl Heck, xheckfr00
+
 import { useCallback, useEffect, useState } from "react";
 
 import { FamilyTreeHistory } from "./familyTreeHistory.ts";

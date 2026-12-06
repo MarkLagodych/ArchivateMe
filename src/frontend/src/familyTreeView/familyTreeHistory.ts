@@ -1,3 +1,5 @@
+// Author: Frederik Karl Heck, xheckfr00
+
 import { FamilyTree, FamilyTreeJson } from "../model/familyTree.ts";
 
 export class FamilyTreeHistory {

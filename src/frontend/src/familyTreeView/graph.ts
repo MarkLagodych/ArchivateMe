@@ -1,6 +1,6 @@
 // Author: Frederik Karl Heck, xheckfr00
 
-// Contains main graph logic for creating and updating nodes/edges.
+// Contains main graph logic for creating and updating nodes/edges
 
 import { applyNodeChanges, Connection, Edge, NodeChange } from "@xyflow/react";
 

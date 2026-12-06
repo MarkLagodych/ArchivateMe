@@ -1,6 +1,6 @@
 // Author: Frederik Karl Heck, xheckfr00
 
-// Calculates family relationship edges.
+// Calculates family relationship edges
 
 import { Edge } from "@xyflow/react";
 import {

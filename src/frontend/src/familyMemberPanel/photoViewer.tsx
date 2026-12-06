@@ -1,3 +1,5 @@
+// Author: Mark Lagodych, xlagodm00
+
 import { useState } from "react";
 import { createPortal } from "react-dom";
 

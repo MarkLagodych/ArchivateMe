@@ -1,3 +1,5 @@
+// Author: Mark Lagodych, xlagodm00
+
 const extensions: Record<string, string> = {
     "image/jpeg": ".jpg",
     "image/jpg": ".jpg",
